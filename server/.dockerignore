@@ -10,17 +10,17 @@
 
 # ----- IDE -----
 .idea/
-*.iml
+.kotlin
 *.iws
 *.ipr
 
 # ----- Gradle-Cache (wird im Container neu gebaut) -----
 .gradle/
 .kotlin/
-
+build
 # ----- Altes Build-Artefakt (wird im Container neu erzeugt) -----
 build/
-
+.kotlin
 # ----- Tests (werden mit -x test übersprungen) -----
 src/test/
 
@@ -38,3 +38,6 @@ Thumbs.db
 
 # ----- Docker selbst (nicht in Image kopieren) -----
 Dockerfile
+*.iml
+.idea
+

@@ -2,12 +2,12 @@
 # VeloHub – Mono-Repo .gitignore
 # Struktur: /server (Gradle/Kotlin) + /client (Node/React/Vite)
 # =============================================================
-
+### IntelliJ IDEA ###
 # ----- Secrets & Umgebungsvariablen -----
-.env
+*.iws
 .env.local
 .env.*.local
-
+!**/src/test/**/bin/
 # ----- Betriebssystem -----
 .DS_Store
 .DS_Store?
@@ -24,13 +24,13 @@ ehthumbs.db
 *.iml
 *.ipr
 .factorypath
-.classpath
-.project
+### STS ###
+HELP.md
 .settings/
-.springBeans
-.sts4-cache
+.classpath
+.factorypath
 .apt_generated/
-
+.sts4-cache
 # ----- Server: Gradle / Kotlin / Spring Boot -----
 .gradle/
 .kotlin/
@@ -38,9 +38,9 @@ build/
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
-out/
-!**/src/main/**/out/
-!**/src/test/**/out/
+.idea
+*.iws
+*.iml
 bin/
 !**/src/main/**/bin/
 !**/src/test/**/bin/
@@ -64,13 +64,25 @@ lerna-debug.log*
 !.yarn/plugins
 !.yarn/sdks
 !.yarn/versions
-
+*.ipr
 # ----- Logs -----
 *.log
 logs/
 
 # ----- NetBeans (legacy) -----
+!**/src/main/**/out/
+!**/src/test/**/out/
+# Secrets (nie committen!)
 /nbproject/private/
-/nbbuild/
-/nbdist/
-/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### Kotlin ###
+.kotlin
+
+### VS Code ###
+.vscode/
+
+### Kotlin ###
+.kotlin

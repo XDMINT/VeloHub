@@ -26,12 +26,16 @@ export function TripMap() {
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
   const tripId = useAppStore((s) => s.activeTripId)
   const selectRoute = useAppStore((s) => s.selectRoute)
+  const selectTransfer = useAppStore((s) => s.selectTransfer)
 
   const { data: baseCamps } = useBaseCamps(tripId)
   const { data: transfers } = useTransfers(tripId)
 
   const interactiveLayerIds = useMemo(
-    () => baseCamps?.map((c) => `routes-line-${c.id}`) ?? [],
+    () => [
+      ...(baseCamps?.map((c) => `routes-line-${c.id}`) ?? []),
+      'transfers-line',
+    ],
     [baseCamps]
   )
 
@@ -52,12 +56,16 @@ export function TripMap() {
   const onClick = useCallback(
     (e: MapLayerMouseEvent) => {
       const feature = e.features?.[0]
-      if (feature?.properties?.id) {
+      if (!feature?.properties?.id) return
+
+      if (feature.layer.id === 'transfers-line') {
+        selectTransfer(feature.properties.id as string)
+      } else {
         selectRoute(feature.properties.id as string)
         setBottomPanel('elevation')
       }
     },
-    [selectRoute, setBottomPanel]
+    [selectRoute, selectTransfer, setBottomPanel]
   )
 
   return (
@@ -86,6 +94,4 @@ export function TripMap() {
     </Map>
   )
 }
-
-
 

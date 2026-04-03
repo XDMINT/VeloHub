@@ -31,7 +31,7 @@ class Transfer(
     @Column(nullable = false)
     var durationMinutes: Int,
 
-    @Column(columnDefinition = "geometry(LineString,4326)")
+    @Column(columnDefinition = "geometry")
     var routeGeom: LineString? = null,
 
     /**

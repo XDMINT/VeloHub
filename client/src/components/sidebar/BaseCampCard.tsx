@@ -5,6 +5,7 @@ import {
   Trash2,
   Mountain,
   Route,
+  Pencil,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
@@ -19,6 +20,7 @@ import { useBaseCampStats } from '@/hooks/use-basecamps'
 import { formatDateShort, formatDistance, formatElevation } from '@/lib/format'
 import { getRouteColor } from '@/lib/geo'
 import { RouteItem } from './RouteItem'
+import { EditBaseCampDialog } from './EditBaseCampDialog'
 import type { BaseCampResponse } from '@/types/basecamp'
 
 interface Props {
@@ -28,6 +30,7 @@ interface Props {
 
 export function BaseCampCard({ camp, index }: Props) {
   const [expanded, setExpanded] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
   const selectBaseCamp = useAppStore((s) => s.selectBaseCamp)
   const flyTo = useMapStore((s) => s.flyTo)
@@ -63,6 +66,18 @@ export function BaseCampCard({ camp, index }: Props) {
             <Badge variant="outline" className="text-[10px] shrink-0">
               #{index + 1}
             </Badge>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 text-muted-foreground hover:text-foreground"
+              onClick={(e) => {
+                e.stopPropagation()
+                setEditOpen(true)
+              }}
+              title="BaseCamp bearbeiten"
+            >
+              <Pencil className="h-3 w-3" />
+            </Button>
             <Button
               variant="ghost"
               size="icon"
@@ -132,6 +147,16 @@ export function BaseCampCard({ camp, index }: Props) {
             </div>
           )}
         </CardContent>
+      )}
+
+      {/* Edit-Dialog */}
+      {tripId && (
+        <EditBaseCampDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          camp={camp}
+          tripId={tripId}
+        />
       )}
     </Card>
   )

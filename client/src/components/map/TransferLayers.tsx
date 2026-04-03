@@ -1,6 +1,7 @@
 import { Source, Layer } from 'react-map-gl/maplibre'
 import { lineStringToGeoJSON } from '@/lib/geo'
 import { TRANSFER_COLOR } from '@/lib/constants'
+import { useAppStore } from '@/stores/app-store'
 import type { TransferResponse } from '@/types/transfer'
 import type { BaseCampResponse } from '@/types/basecamp'
 import type { FeatureCollection, LineString } from 'geojson'
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function TransferLayers({ transfers, baseCamps }: Props) {
+  const selectedTransferId = useAppStore((s) => s.selectedTransferId)
   const withGeom = transfers.filter((t) => t.routeGeom)
   if (withGeom.length === 0) return null
 
@@ -33,8 +35,18 @@ export function TransferLayers({ transfers, baseCamps }: Props) {
         type="line"
         paint={{
           'line-color': TRANSFER_COLOR,
-          'line-width': 3,
-          'line-opacity': 0.6,
+          'line-width': [
+            'case',
+            ['==', ['get', 'id'], selectedTransferId ?? ''],
+            6,
+            3,
+          ],
+          'line-opacity': [
+            'case',
+            ['==', ['get', 'id'], selectedTransferId ?? ''],
+            1,
+            0.5,
+          ],
           'line-dasharray': [4, 3],
         }}
         layout={{
@@ -45,4 +57,3 @@ export function TransferLayers({ transfers, baseCamps }: Props) {
     </Source>
   )
 }
-

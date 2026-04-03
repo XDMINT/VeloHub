@@ -1,12 +1,18 @@
+import { Fragment, useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAppStore } from '@/stores/app-store'
 import { useBaseCamps } from '@/hooks/use-basecamps'
+import { useTransfers } from '@/hooks/use-transfers'
 import { BaseCampCard } from './BaseCampCard'
+import { TransferCard } from './TransferCard'
 import { TripSelector } from './TripSelector'
 import { GpxDropzone } from './GpxDropzone'
 import { Button } from '@/components/ui/button'
 import { PanelLeftClose, PanelLeft, BarChart3 } from 'lucide-react'
 import { useUIStore } from '@/stores/ui-store'
+import { transfersApi } from '@/api/transfers'
+import { transferKeys, tripKeys, itineraryKeys } from '@/lib/query-keys'
 
 /** Floating open-button shown on the map when sidebar is closed */
 export function SidebarToggleButton() {
@@ -31,11 +37,55 @@ export function SidebarToggleButton() {
 export function Sidebar() {
   const tripId = useAppStore((s) => s.activeTripId)
   const { data: baseCamps, isLoading } = useBaseCamps(tripId)
+  const { data: transfers } = useTransfers(tripId)
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
+  const queryClient = useQueryClient()
+
+  // Verhindert Doppel-Erstellung während eine Anfrage noch läuft
+  const creatingRef = useRef(new Set<string>())
+
+  // ── Auto-Erstellung fehlender Transfers ─────────────────────────────────
+  useEffect(() => {
+    if (!tripId || !baseCamps || !transfers || baseCamps.length < 2) return
+
+    const sorted = [...baseCamps].sort((a, b) => a.orderIndex - b.orderIndex)
+
+    for (let i = 0; i < sorted.length - 1; i++) {
+      const from = sorted[i]!
+      const to = sorted[i + 1]!
+      const key = `${from.id}→${to.id}`
+
+      const exists = transfers.some(
+        (t) => t.fromCampId === from.id && t.toCampId === to.id,
+      )
+      if (exists || creatingRef.current.has(key)) continue
+
+      creatingRef.current.add(key)
+
+      // Transfer-Datum = Abreisetag des fromCamps
+      const scheduledDate = from.departureDate
+
+      transfersApi
+        .create(tripId, { fromCampId: from.id, toCampId: to.id, scheduledDate })
+        .then(() => {
+          creatingRef.current.delete(key)
+          queryClient.invalidateQueries({ queryKey: transferKeys.list(tripId) })
+          queryClient.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
+          queryClient.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+        })
+        .catch(() => {
+          creatingRef.current.delete(key)
+        })
+    }
+  }, [tripId, baseCamps, transfers, queryClient])
 
   if (!sidebarOpen) return null
+
+  const sortedCamps = baseCamps
+    ? [...baseCamps].sort((a, b) => a.orderIndex - b.orderIndex)
+    : []
 
   return (
     <div className="w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none">
@@ -57,9 +107,9 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* BaseCamp List */}
       <ScrollArea className="flex-1">
-        <div className="p-3 space-y-3">
+        <div className="p-3 space-y-1">
+          {/* Skeleton */}
           {isLoading && (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
@@ -67,6 +117,8 @@ export function Sidebar() {
               ))}
             </div>
           )}
+
+          {/* Kein Trip ausgewählt */}
           {!isLoading && !tripId && (
             <div className="text-center py-12 text-muted-foreground text-sm">
               <p className="font-medium mb-1">Willkommen bei VeloHub 🚴</p>
@@ -74,6 +126,8 @@ export function Sidebar() {
               <p>um loszuplanen.</p>
             </div>
           )}
+
+          {/* Keine BaseCamps */}
           {baseCamps && baseCamps.length === 0 && tripId && (
             <div className="text-center py-12 text-muted-foreground text-sm">
               <p className="font-medium mb-1">Noch keine BaseCamps</p>
@@ -81,16 +135,41 @@ export function Sidebar() {
               <p>um ein BaseCamp zu erstellen.</p>
             </div>
           )}
-          {baseCamps?.map((camp, i) => (
-            <BaseCampCard key={camp.id} camp={camp} index={i} />
-          ))}
+
+          {/* ── Interleaved: BaseCamp → Transfer → BaseCamp → … ── */}
+          {sortedCamps.map((camp, i) => {
+            const nextCamp = sortedCamps[i + 1]
+            const transfer = nextCamp
+              ? transfers?.find(
+                  (t) => t.fromCampId === camp.id && t.toCampId === nextCamp.id,
+                )
+              : undefined
+
+            // Connector anzeigen wenn nächstes Camp existiert und
+            // Transfer entweder vorhanden ODER gerade erstellt wird
+            const showConnector =
+              !!nextCamp &&
+              (!!transfer || creatingRef.current.has(`${camp.id}→${nextCamp.id}`))
+
+            return (
+              <Fragment key={camp.id}>
+                <BaseCampCard camp={camp} index={i} />
+                {showConnector && (
+                  <TransferCard transfer={transfer} tripId={tripId!} />
+                )}
+              </Fragment>
+            )
+          })}
 
           {/* GPX Upload */}
           {tripId && baseCamps && baseCamps.length > 0 && (
-            <GpxDropzone />
+            <div className="pt-2">
+              <GpxDropzone />
+            </div>
           )}
         </div>
       </ScrollArea>
+
     </div>
   )
 }

@@ -125,10 +125,9 @@ class TransferService(
      * des Abfahrt-Camps liegt (arrivalDate bis departureDate - 1).
      */
     private fun validateTransferDate(date: LocalDate, campArrival: LocalDate, campDeparture: LocalDate) {
-        val lastStayDay = campDeparture.minusDays(1)
-        if (date.isBefore(campArrival) || date.isAfter(lastStayDay)) {
+        if (date.isBefore(campArrival) || date.isAfter(campDeparture)) {
             throw InvalidOperationException(
-                "Transfer-Datum ($date) muss im Aufenthaltszeitraum des Abfahrt-Camps liegen ($campArrival bis $lastStayDay)"
+                "Transfer-Datum ($date) muss im Zeitraum des Abfahrt-Camps liegen ($campArrival bis $campDeparture)"
             )
         }
     }

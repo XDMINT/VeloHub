@@ -26,7 +26,7 @@ class CyclingRoute(
     @Column(nullable = false)
     var elevationGain: Double,
 
-    @Column(columnDefinition = "geometry(LineString,4326)", nullable = false)
+    @Column(columnDefinition = "geometry", nullable = false)
     var trackGeom: LineString,
 
     /** Reihenfolge der Tour innerhalb des BaseCamps */
