@@ -1,7 +1,6 @@
 package privat.velohub.entity
 
 import jakarta.persistence.*
-import org.hibernate.annotations.CreationTimestamp
 import java.time.Instant
 import java.util.*
 
@@ -19,9 +18,10 @@ class Trip(
     @Column(columnDefinition = "TEXT")
     var description: String? = null,
 
-    @CreationTimestamp
+    // Hibernate 7: @CreationTimestamp setzt den Wert erst beim SQL-Flush (nach save()),
+    // was zu NPE in TripMapper.toResponse führt. Stattdessen wird Instant.now() direkt gesetzt.
     @Column(nullable = false, updatable = false)
-    val createdAt: Instant? = null,
+    val createdAt: Instant = Instant.now(),
 
     @OneToMany(mappedBy = "trip", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("orderIndex ASC")

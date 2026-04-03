@@ -1,0 +1,48 @@
+# =============================================================
+# client/.dockerignore
+# Build-Kontext: ./client  →  node_modules nie in den Build-Kontext
+# =============================================================
+
+# ----- Git -----
+.git/
+.gitignore
+.gitattributes
+.gitkeep
+
+# ----- Node-Abhängigkeiten (werden im Container per npm ci installiert) -----
+node_modules
+.npm/
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+
+# ----- Build-Output (wird im Container neu erzeugt) -----
+dist
+dist-ssr/
+
+# ----- IDE -----
+.idea/
+.vscode/
+*.iml
+
+# ----- Lokale Konfiguration & Secrets -----
+.env
+.env.*.local
+
+# ----- Logs -----
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ----- Dokumentation -----
+*.md
+
+# ----- OS -----
+.DS_Store
+Thumbs.db
+
+# ----- Docker selbst (nicht ins Image doppelt kopieren, aber im Kontext behalten) -----
+# Dockerfile und nginx.conf müssen im Build-Kontext bleiben!
+

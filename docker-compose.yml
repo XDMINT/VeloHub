@@ -2,11 +2,11 @@
 # VeloHub – Docker Compose
 #
 # Verwendung:
-#   Nur DB (lokale Entwicklung, App läuft mit ./gradlew bootRun):
-#     docker compose up db
+#   Backend + DB (Standard-Entwicklung):
+#     docker compose up
 #
-#   Backend + DB (App im Container):
-#     docker compose --profile app up
+#   Nur DB (App läuft lokal mit ./gradlew bootRun):
+#     docker compose up db
 #
 #   Full Stack (DB + Backend + Frontend):
 #     docker compose --profile full up --build
@@ -17,8 +17,9 @@
 services:
 
   # ---- PostgreSQL + PostGIS ----
+  # imresamu/postgis: Multi-Arch-Image (amd64 + arm64), Drop-in-Ersatz für postgis/postgis
   db:
-    image: postgis/postgis:16-3.4
+    image: imresamu/postgis:16-3.4
     container_name: velohub-db
     environment:
       POSTGRES_DB: velohub
@@ -39,7 +40,6 @@ services:
 
   # ---- Spring Boot Backend ----
   app:
-    profiles: ["app", "full"]
     build:
       context: ./server
       dockerfile: Dockerfile
@@ -66,10 +66,12 @@ services:
   # ---- React Frontend (Vite → nginx) ----
   # Wird aktiv sobald client/Dockerfile bereitsteht.
   client:
-    profiles: ["client", "full"]
+    profiles: ["full"]
     build:
       context: ./client
       dockerfile: Dockerfile
+      args:
+        VITE_MAPTILER_KEY: ${VITE_MAPTILER_KEY:-}
     container_name: velohub-client
     ports:
       - "3000:80"
@@ -86,3 +88,4 @@ networks:
 volumes:
   postgres_data:
     name: velohub-postgres-data
+

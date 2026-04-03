@@ -15,7 +15,7 @@ object TripMapper {
         id = entity.id!!,
         name = entity.name,
         description = entity.description,
-        createdAt = entity.createdAt!!
+        createdAt = entity.createdAt
     )
 }
 
