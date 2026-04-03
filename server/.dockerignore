@@ -1,0 +1,40 @@
+# =============================================================
+# server/.dockerignore
+# Build-Kontext: ./server  →  nur das Nötigste für den Build
+# =============================================================
+
+# ----- Git -----
+.git/
+.gitignore
+.gitattributes
+
+# ----- IDE -----
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# ----- Gradle-Cache (wird im Container neu gebaut) -----
+.gradle/
+.kotlin/
+
+# ----- Altes Build-Artefakt (wird im Container neu erzeugt) -----
+build/
+
+# ----- Tests (werden mit -x test übersprungen) -----
+src/test/
+
+# ----- Dokumentation -----
+*.md
+HELP.md
+
+# ----- Lokale Konfiguration & Secrets -----
+.env
+.env.*
+
+# ----- OS -----
+.DS_Store
+Thumbs.db
+
+# ----- Docker selbst (nicht in Image kopieren) -----
+Dockerfile

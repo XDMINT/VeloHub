@@ -1,0 +1,76 @@
+# =============================================================
+# VeloHub – Mono-Repo .gitignore
+# Struktur: /server (Gradle/Kotlin) + /client (Node/React/Vite)
+# =============================================================
+
+# ----- Secrets & Umgebungsvariablen -----
+.env
+.env.local
+.env.*.local
+
+# ----- Betriebssystem -----
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+
+# ----- IDEs & Editoren -----
+.idea/
+.vscode/
+*.iws
+*.iml
+*.ipr
+.factorypath
+.classpath
+.project
+.settings/
+.springBeans
+.sts4-cache
+.apt_generated/
+
+# ----- Server: Gradle / Kotlin / Spring Boot -----
+.gradle/
+.kotlin/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+HELP.md
+
+# ----- Client: Node / npm / Vite / React -----
+node_modules/
+dist/
+dist-ssr/
+.eslintcache
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+!.yarn/plugins
+!.yarn/sdks
+!.yarn/versions
+
+# ----- Logs -----
+*.log
+logs/
+
+# ----- NetBeans (legacy) -----
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/.nb-gradle/
