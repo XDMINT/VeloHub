@@ -1,15 +1,28 @@
 import { Fragment, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  arrayMove,
+} from '@dnd-kit/sortable'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAppStore } from '@/stores/app-store'
-import { useBaseCamps } from '@/hooks/use-basecamps'
+import { useBaseCamps, useReorderBaseCamps } from '@/hooks/use-basecamps'
 import { useTransfers } from '@/hooks/use-transfers'
 import { BaseCampCard } from './BaseCampCard'
 import { TransferCard } from './TransferCard'
 import { TripSelector } from './TripSelector'
 import { GpxDropzone } from './GpxDropzone'
 import { Button } from '@/components/ui/button'
-import { PanelLeftClose, PanelLeft, BarChart3 } from 'lucide-react'
+import { PanelLeftClose, PanelLeft, BarChart3, MapPin, Plus } from 'lucide-react'
 import { useUIStore } from '@/stores/ui-store'
 import { transfersApi } from '@/api/transfers'
 import { transferKeys, tripKeys, itineraryKeys } from '@/lib/query-keys'
@@ -41,7 +54,13 @@ export function Sidebar() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
+  const openCreateCampDialog = useUIStore((s) => s.openCreateCampDialog)
   const queryClient = useQueryClient()
+  const reorderBaseCamps = useReorderBaseCamps(tripId ?? '')
+
+  const campSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+  )
 
   // Verhindert Doppel-Erstellung während eine Anfrage noch läuft
   const creatingRef = useRef(new Set<string>())
@@ -87,12 +106,35 @@ export function Sidebar() {
     ? [...baseCamps].sort((a, b) => a.orderIndex - b.orderIndex)
     : []
 
+  const handleBaseCampDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const oldIdx = sortedCamps.findIndex((c) => c.id === active.id)
+    const newIdx = sortedCamps.findIndex((c) => c.id === over.id)
+    if (oldIdx === -1 || newIdx === -1) return
+    const reordered = arrayMove(sortedCamps, oldIdx, newIdx)
+    reorderBaseCamps.mutate(reordered.map((c, i) => ({ id: c.id, orderIndex: i })))
+  }
+
   return (
     <div className="w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none">
       {/* Header */}
       <div className="p-3 border-b flex items-center justify-between">
         <TripSelector />
         <div className="flex gap-1">
+          {tripId && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={openCreateCampDialog}
+              title="Neues BaseCamp erstellen"
+            >
+              <div className="relative">
+                <MapPin className="h-4 w-4" />
+                <Plus className="h-2.5 w-2.5 absolute -top-1 -right-1 text-primary" />
+              </div>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
@@ -137,29 +179,40 @@ export function Sidebar() {
           )}
 
           {/* ── Interleaved: BaseCamp → Transfer → BaseCamp → … ── */}
-          {sortedCamps.map((camp, i) => {
-            const nextCamp = sortedCamps[i + 1]
-            const transfer = nextCamp
-              ? transfers?.find(
-                  (t) => t.fromCampId === camp.id && t.toCampId === nextCamp.id,
+          <DndContext
+            sensors={campSensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleBaseCampDragEnd}
+          >
+            <SortableContext
+              items={sortedCamps.map((c) => c.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              {sortedCamps.map((camp, i) => {
+                const nextCamp = sortedCamps[i + 1]
+                const transfer = nextCamp
+                  ? transfers?.find(
+                      (t) => t.fromCampId === camp.id && t.toCampId === nextCamp.id,
+                    )
+                  : undefined
+
+                // Connector anzeigen wenn nächstes Camp existiert und
+                // Transfer entweder vorhanden ODER gerade erstellt wird
+                const showConnector =
+                  !!nextCamp &&
+                  (!!transfer || creatingRef.current.has(`${camp.id}→${nextCamp.id}`))
+
+                return (
+                  <Fragment key={camp.id}>
+                    <BaseCampCard camp={camp} index={i} />
+                    {showConnector && (
+                      <TransferCard transfer={transfer} tripId={tripId!} />
+                    )}
+                  </Fragment>
                 )
-              : undefined
-
-            // Connector anzeigen wenn nächstes Camp existiert und
-            // Transfer entweder vorhanden ODER gerade erstellt wird
-            const showConnector =
-              !!nextCamp &&
-              (!!transfer || creatingRef.current.has(`${camp.id}→${nextCamp.id}`))
-
-            return (
-              <Fragment key={camp.id}>
-                <BaseCampCard camp={camp} index={i} />
-                {showConnector && (
-                  <TransferCard transfer={transfer} tripId={tripId!} />
-                )}
-              </Fragment>
-            )
-          })}
+              })}
+            </SortableContext>
+          </DndContext>
 
           {/* GPX Upload */}
           {tripId && baseCamps && baseCamps.length > 0 && (

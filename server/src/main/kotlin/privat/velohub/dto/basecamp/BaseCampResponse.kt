@@ -11,6 +11,7 @@ data class BaseCampResponse(
     val location: PointDto,
     val arrivalDate: LocalDate,
     val departureDate: LocalDate,
-    val orderIndex: Int
+    val orderIndex: Int,
+    val restDays: List<RestDayItem>
 )
 

@@ -71,5 +71,12 @@ export const cyclingRoutesApi = {
 
   delete: (tripId: string, baseCampId: string, routeId: string) =>
     api.delete(`${base(tripId, baseCampId)}/${routeId}`),
+
+  reorder: (
+    tripId: string,
+    baseCampId: string,
+    items: { id: string; orderIndex: number }[]
+  ) =>
+    api.patch(`${base(tripId, baseCampId)}/reorder`, { items }),
 }
 

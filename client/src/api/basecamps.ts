@@ -28,5 +28,28 @@ export const basecampsApi = {
 
   delete: (tripId: string, id: string) =>
     api.delete(`${base(tripId)}/${id}`),
+
+  addRestDay: (tripId: string, baseCampId: string, date: string) =>
+    api
+      .post<BaseCampResponse>(`${base(tripId)}/${baseCampId}/rest-days`, null, { params: { date } })
+      .then((r) => r.data),
+
+  removeRestDay: (tripId: string, baseCampId: string, date: string) =>
+    api
+      .delete<BaseCampResponse>(`${base(tripId)}/${baseCampId}/rest-days/${date}`)
+      .then((r) => r.data),
+
+  reorderRestDays: (
+    tripId: string,
+    baseCampId: string,
+    items: { date: string; orderIndex: number }[]
+  ) =>
+    api.patch(`${base(tripId)}/${baseCampId}/rest-days/reorder`, items),
+
+  reorderBaseCamps: (
+    tripId: string,
+    items: { id: string; orderIndex: number }[]
+  ) =>
+    api.patch(`${base(tripId)}/reorder`, items),
 }
 

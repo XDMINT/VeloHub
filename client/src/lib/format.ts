@@ -21,8 +21,14 @@ export function formatDuration(minutes: number): string {
   return `${h} h ${m} min`
 }
 
+/** Parst "YYYY-MM-DD" als lokales Datum (nicht UTC) – verhindert Timezone-Versatz. */
+function parseDateLocal(isoDate: string): Date {
+  const [y, m, d] = isoDate.split('-').map(Number) as [number, number, number]
+  return new Date(y, m - 1, d)
+}
+
 export function formatDate(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString('de-DE', {
+  return parseDateLocal(isoDate).toLocaleDateString('de-DE', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -30,14 +36,14 @@ export function formatDate(isoDate: string): string {
 }
 
 export function formatDateShort(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString('de-DE', {
+  return parseDateLocal(isoDate).toLocaleDateString('de-DE', {
     day: '2-digit',
     month: '2-digit',
   })
 }
 
 export function formatWeekday(isoDate: string): string {
-  return new Date(isoDate).toLocaleDateString('de-DE', { weekday: 'short' })
+  return parseDateLocal(isoDate).toLocaleDateString('de-DE', { weekday: 'short' })
 }
 
 export function formatGradient(pct: number | null): string {

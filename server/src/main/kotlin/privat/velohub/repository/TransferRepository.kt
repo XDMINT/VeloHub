@@ -11,5 +11,7 @@ interface TransferRepository : JpaRepository<Transfer, UUID> {
     fun findByTripIdOrderByFromCampOrderIndexAsc(tripId: UUID): List<Transfer>
 
     fun findByTripId(tripId: UUID): List<Transfer>
+
+    fun deleteByFromCampIdOrToCampId(fromCampId: UUID, toCampId: UUID)
 }
 

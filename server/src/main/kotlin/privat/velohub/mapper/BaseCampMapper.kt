@@ -2,6 +2,7 @@ package privat.velohub.mapper
 
 import privat.velohub.dto.basecamp.BaseCampCreateRequest
 import privat.velohub.dto.basecamp.BaseCampResponse
+import privat.velohub.dto.basecamp.RestDayItem
 import privat.velohub.entity.BaseCamp
 import privat.velohub.entity.Trip
 
@@ -23,7 +24,8 @@ object BaseCampMapper {
         location = GeometryMapper.toPointDto(entity.location),
         arrivalDate = entity.arrivalDate,
         departureDate = entity.departureDate,
-        orderIndex = entity.orderIndex
+        orderIndex = entity.orderIndex,
+        restDays = entity.restDays.sortedBy { it.orderIndex }.map { RestDayItem(it.date, it.orderIndex) }
     )
 }
 

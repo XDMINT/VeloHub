@@ -32,6 +32,10 @@ class BaseCamp(
     @Column(nullable = false)
     var orderIndex: Int,
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "base_camp_rest_days", joinColumns = [JoinColumn(name = "base_camp_id")])
+    val restDays: MutableList<RestDayEntry> = mutableListOf(),
+
     @OneToMany(mappedBy = "baseCamp", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("checkInDate ASC")
     val accommodations: MutableList<Accommodation> = mutableListOf(),

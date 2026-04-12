@@ -8,6 +8,7 @@ import privat.velohub.dto.cyclingroute.CyclingRouteResponse
 import privat.velohub.dto.cyclingroute.CyclingRouteUpdateRequest
 import privat.velohub.dto.cyclingroute.ElevationPoint
 import privat.velohub.dto.cyclingroute.ElevationProfileResponse
+import privat.velohub.dto.cyclingroute.RouteReorderRequest
 import privat.velohub.entity.CyclingRoute
 import privat.velohub.exception.InvalidOperationException
 import privat.velohub.exception.ResourceNotFoundException
@@ -160,6 +161,15 @@ class CyclingRouteService(
             hasElevationData = hasElevationData,
             points = points
         )
+    }
+
+    fun reorder(request: RouteReorderRequest) {
+        request.items.forEach { item ->
+            cyclingRouteRepository.findById(item.id).ifPresent { route ->
+                route.orderIndex = item.orderIndex
+            }
+        }
+        // Flush erfolgt am Transaktionsende automatisch
     }
 
     fun delete(routeId: UUID) {

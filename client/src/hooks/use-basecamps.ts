@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { basecampsApi } from '@/api/basecamps'
-import { basecampKeys, itineraryKeys, tripKeys } from '@/lib/query-keys'
+import { basecampKeys, itineraryKeys, transferKeys, tripKeys } from '@/lib/query-keys'
 import type {
   BaseCampCreateRequest,
   BaseCampUpdateRequest,
@@ -60,10 +60,72 @@ export function useDeleteBaseCamp(tripId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => basecampsApi.delete(tripId, id),
-    onSuccess: () => {
+    onSuccess: (_, deletedId) => {
+      // Alle Sub-Queries des gelöschten Camps sofort aus dem Cache entfernen
+      // (Routen, Stats, Details) → RouteLayerForCamp gibt null zurück
+      // und MapLibre räumt Source+Layer ab bevor das Component unmountet.
+      qc.removeQueries({
+        queryKey: basecampKeys.detail(tripId, deletedId),
+        exact: false,
+      })
       qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
+      qc.invalidateQueries({ queryKey: transferKeys.list(tripId) })
       qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
       qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    },
+  })
+}
+
+export function useAddRestDay(tripId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ baseCampId, date }: { baseCampId: string; date: string }) =>
+      basecampsApi.addRestDay(tripId, baseCampId, date),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
+      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    },
+  })
+}
+
+export function useRemoveRestDay(tripId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ baseCampId, date }: { baseCampId: string; date: string }) =>
+      basecampsApi.removeRestDay(tripId, baseCampId, date),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
+      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    },
+  })
+}
+
+export function useReorderRestDays(tripId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      baseCampId,
+      items,
+    }: {
+      baseCampId: string
+      items: { date: string; orderIndex: number }[]
+    }) => basecampsApi.reorderRestDays(tripId, baseCampId, items),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
+      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    },
+  })
+}
+
+export function useReorderBaseCamps(tripId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (items: { id: string; orderIndex: number }[]) =>
+      basecampsApi.reorderBaseCamps(tripId, items),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
+      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+      qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
     },
   })
 }

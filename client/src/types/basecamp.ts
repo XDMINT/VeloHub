@@ -1,5 +1,10 @@
 import type { PointDto } from './geometry'
 
+export interface RestDayItem {
+  date: string
+  orderIndex: number
+}
+
 export interface BaseCampCreateRequest {
   name: string
   location: PointDto
@@ -24,6 +29,7 @@ export interface BaseCampResponse {
   arrivalDate: string
   departureDate: string
   orderIndex: number
+  restDays: RestDayItem[]
 }
 
 export interface BaseCampStatsResponse {

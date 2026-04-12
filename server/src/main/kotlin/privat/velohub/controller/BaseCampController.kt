@@ -1,14 +1,18 @@
 package privat.velohub.controller
 
 import jakarta.validation.Valid
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import privat.velohub.dto.basecamp.BaseCampCreateRequest
+import privat.velohub.dto.basecamp.BaseCampReorderItem
 import privat.velohub.dto.basecamp.BaseCampResponse
 import privat.velohub.dto.basecamp.BaseCampStatsResponse
 import privat.velohub.dto.basecamp.BaseCampUpdateRequest
+import privat.velohub.dto.basecamp.RestDayReorderItem
 import privat.velohub.service.BaseCampService
+import java.time.LocalDate
 import java.util.*
 
 @RestController
@@ -57,6 +61,41 @@ class BaseCampController(
         @PathVariable baseCampId: UUID
     ): ResponseEntity<Void> {
         baseCampService.delete(baseCampId)
+        return ResponseEntity.noContent().build()
+    }
+
+    @PostMapping("/{baseCampId}/rest-days")
+    fun addRestDay(
+        @PathVariable tripId: UUID,
+        @PathVariable baseCampId: UUID,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate
+    ): ResponseEntity<BaseCampResponse> =
+        ResponseEntity.ok(baseCampService.addRestDay(baseCampId, date))
+
+    @DeleteMapping("/{baseCampId}/rest-days/{date}")
+    fun removeRestDay(
+        @PathVariable tripId: UUID,
+        @PathVariable baseCampId: UUID,
+        @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate
+    ): ResponseEntity<BaseCampResponse> =
+        ResponseEntity.ok(baseCampService.removeRestDay(baseCampId, date))
+
+    @PatchMapping("/{baseCampId}/rest-days/reorder")
+    fun reorderRestDays(
+        @PathVariable tripId: UUID,
+        @PathVariable baseCampId: UUID,
+        @RequestBody items: List<RestDayReorderItem>
+    ): ResponseEntity<Void> {
+        baseCampService.reorderRestDays(baseCampId, items)
+        return ResponseEntity.noContent().build()
+    }
+
+    @PatchMapping("/reorder")
+    fun reorderBaseCamps(
+        @PathVariable tripId: UUID,
+        @RequestBody items: List<BaseCampReorderItem>
+    ): ResponseEntity<Void> {
+        baseCampService.reorderBaseCamps(tripId, items)
         return ResponseEntity.noContent().build()
     }
 }

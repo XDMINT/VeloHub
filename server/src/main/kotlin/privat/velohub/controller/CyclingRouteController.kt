@@ -10,6 +10,7 @@ import privat.velohub.dto.cyclingroute.CyclingRouteCreateRequest
 import privat.velohub.dto.cyclingroute.CyclingRouteResponse
 import privat.velohub.dto.cyclingroute.CyclingRouteUpdateRequest
 import privat.velohub.dto.cyclingroute.ElevationProfileResponse
+import privat.velohub.dto.cyclingroute.RouteReorderRequest
 import privat.velohub.service.CyclingRouteService
 import java.util.*
 
@@ -58,6 +59,16 @@ class CyclingRouteController(
         @Valid @RequestBody request: CyclingRouteCreateRequest
     ): ResponseEntity<CyclingRouteResponse> =
         ResponseEntity.status(HttpStatus.CREATED).body(cyclingRouteService.create(baseCampId, request))
+
+    @PatchMapping("/reorder")
+    fun reorder(
+        @PathVariable tripId: UUID,
+        @PathVariable baseCampId: UUID,
+        @RequestBody request: RouteReorderRequest
+    ): ResponseEntity<Void> {
+        cyclingRouteService.reorder(request)
+        return ResponseEntity.noContent().build()
+    }
 
     /**
      * GPX-Datei hochladen und als Sternfahrt importieren.

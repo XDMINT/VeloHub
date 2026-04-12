@@ -91,3 +91,12 @@ export function useDeleteRoute(tripId: string, baseCampId: string) {
   })
 }
 
+export function useReorderRoutes(tripId: string, baseCampId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (items: { id: string; orderIndex: number }[]) =>
+      cyclingRoutesApi.reorder(tripId, baseCampId, items),
+    onSuccess: () => invalidateAll(qc, tripId, baseCampId),
+  })
+}
+
