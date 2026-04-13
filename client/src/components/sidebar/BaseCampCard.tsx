@@ -14,7 +14,8 @@ import { useState } from 'react'
 import {
   DndContext,
   closestCenter,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -32,7 +33,7 @@ import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/stores/app-store'
 import { useMapStore } from '@/stores/map-store'
 import { useUIStore } from '@/stores/ui-store'
-import { useCyclingRoutes, useReorderRoutes } from '@/hooks/use-cycling-routes'
+import { useCyclingRoutes, useDeleteRoute, useReorderRoutes } from '@/hooks/use-cycling-routes'
 import {
   useDeleteBaseCamp,
   useBaseCampStats,
@@ -44,7 +45,6 @@ import { formatDateShort, formatDistance, formatElevation } from '@/lib/format'
 import { getRouteColor } from '@/lib/geo'
 import { RouteItem } from './RouteItem'
 import { RestDayCard } from './RestDayCard'
-import { EditBaseCampDialog } from './EditBaseCampDialog'
 import type { BaseCampResponse, RestDayItem } from '@/types/basecamp'
 import type { CyclingRouteResponse } from '@/types/cycling-route'
 
@@ -66,11 +66,7 @@ export function BaseCampCard({ camp, index }: Props) {
   const flyTo = useMapStore((s) => s.flyTo)
   const tripId = useAppStore((s) => s.activeTripId)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
-  const editCampDialogBaseCampId = useUIStore((s) => s.editCampDialogBaseCampId)
-  const editCampDialogTab = useUIStore((s) => s.editCampDialogTab)
-  const editCampDialogAccommodationId = useUIStore((s) => s.editCampDialogAccommodationId)
   const openEditCampDialog = useUIStore((s) => s.openEditCampDialog)
-  const closeEditCampDialog = useUIStore((s) => s.closeEditCampDialog)
 
   const isSelected = selectedBaseCampId === camp.id
   const color = getRouteColor(index)
@@ -78,6 +74,7 @@ export function BaseCampCard({ camp, index }: Props) {
   const { data: stats } = useBaseCampStats(tripId, camp.id)
   const deleteCamp = useDeleteBaseCamp(tripId!)
   const reorderRoutes = useReorderRoutes(tripId!, camp.id)
+  const deleteRoute = useDeleteRoute(tripId!, camp.id)
   const reorderRestDays = useReorderRestDays(tripId!)
   const addRestDay = useAddRestDay(tripId!)
   const removeRestDay = useRemoveRestDay(tripId!)
@@ -100,7 +97,8 @@ export function BaseCampCard({ camp, index }: Props) {
 
   // ── Inner DnD: Routen + Ruhetage gemeinsam ────────────────────────────────
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
   )
 
   const combined: SortableItem[] = [
@@ -126,9 +124,10 @@ export function BaseCampCard({ camp, index }: Props) {
     const newIdx = combined.findIndex((item) => item.id === over.id)
     if (oldIdx === -1 || newIdx === -1) return
 
+    const startIndex = combined.length > 0 ? Math.min(...combined.map((item) => item.orderIndex)) : 0
     const reordered = arrayMove(combined, oldIdx, newIdx).map((item, i) => ({
       ...item,
-      orderIndex: i,
+      orderIndex: startIndex + i,
     }))
 
     const routeItems = reordered
@@ -163,8 +162,6 @@ export function BaseCampCard({ camp, index }: Props) {
   })()
 
   const hasContent = combined.length > 0
-  const isEditOpen = editCampDialogBaseCampId === camp.id
-
   return (
     <div ref={setCampRef} style={campStyle} className="min-w-0 overflow-hidden">
       <Card
@@ -181,7 +178,7 @@ export function BaseCampCard({ camp, index }: Props) {
               <span
                 {...campAttributes}
                 {...campListeners}
-                className="cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground shrink-0 touch-none"
+                className="cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground shrink-0 touch-none p-1 -m-1"
                 onClick={(e) => e.stopPropagation()}
               >
                 <GripVertical className="h-4 w-4" />
@@ -286,6 +283,12 @@ export function BaseCampCard({ camp, index }: Props) {
                           route={item.routeData}
                           color={color}
                           onShowElevation={() => setBottomPanel('elevation')}
+                          onDelete={() => {
+                            if (confirm(`Tour „${item.routeData.name}“ löschen?`)) {
+                              deleteRoute.mutate(item.routeData.id)
+                            }
+                          }}
+                          isDeleting={deleteRoute.isPending}
                         />
                       ) : (
                         <RestDayCard
@@ -345,20 +348,6 @@ export function BaseCampCard({ camp, index }: Props) {
           </CardContent>
         )}
 
-        {/* Edit-Dialog */}
-        {tripId && (
-          <EditBaseCampDialog
-            open={isEditOpen}
-            onOpenChange={(open) => {
-              if (open) openEditCampDialog(camp.id)
-              else closeEditCampDialog()
-            }}
-            camp={camp}
-            tripId={tripId}
-            initialTab={isEditOpen ? editCampDialogTab : 'details'}
-            initialEditingAccommodationId={isEditOpen ? editCampDialogAccommodationId : null}
-          />
-        )}
       </Card>
     </div>
   )

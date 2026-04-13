@@ -69,6 +69,7 @@ class ItineraryService(
         for ((campIndex, camp) in baseCamps.withIndex()) {
             // Alle Routen dieses BaseCamps, sortiert nach orderIndex
             val allRoutes = cyclingRouteRepository.findByBaseCampIdOrderByOrderIndexAsc(camp.id!!)
+            val inferredRouteDates = assignMissingRouteDates(camp, allRoutes)
 
             // Alle Accommodations dieses BaseCamps
             val allAccommodations = accommodationRepository.findByBaseCampIdOrderByCheckInDateAsc(camp.id!!)
@@ -105,8 +106,11 @@ class ItineraryService(
                     )
                 }
 
-                // Routen für diesen Tag (via scheduledDate)
-                val scheduledRoutes = allRoutes.filter { it.scheduledDate == date }
+                // Routen für diesen Tag (scheduledDate + Legacy-Fallback ohne Datum)
+                val scheduledRoutes = allRoutes.filter {
+                    val effectiveDate = it.scheduledDate ?: inferredRouteDates[it.id]
+                    effectiveDate == date
+                }
 
                 for (route in scheduledRoutes) {
                     entries.add(
@@ -185,6 +189,31 @@ class ItineraryService(
             current = current.plusDays(1)
         }
         return days
+    }
+
+    /**
+     * Legacy-Fallback für ältere Routen ohne scheduledDate.
+     */
+    private fun assignMissingRouteDates(camp: BaseCamp, allRoutes: List<privat.velohub.entity.CyclingRoute>): Map<UUID, LocalDate> {
+        val unscheduled = allRoutes.filter { it.scheduledDate == null }
+        if (unscheduled.isEmpty()) return emptyMap()
+
+        val stayDays = generateDateRange(camp.arrivalDate, camp.departureDate)
+        if (stayDays.isEmpty()) return emptyMap()
+
+        val blocked = mutableSetOf<LocalDate>()
+        blocked.addAll(camp.restDays.map { it.date })
+        blocked.addAll(allRoutes.mapNotNull { it.scheduledDate })
+
+        val freeDays = stayDays.filter { it !in blocked }
+        val byOrder = unscheduled.sortedBy { it.orderIndex }
+
+        val assigned = mutableMapOf<UUID, LocalDate>()
+        for ((idx, route) in byOrder.withIndex()) {
+            val date = freeDays.getOrNull(idx) ?: stayDays.first()
+            route.id?.let { assigned[it] = date }
+        }
+        return assigned
     }
 
     /**

@@ -2,10 +2,13 @@ import { Sidebar } from '@/components/sidebar/Sidebar'
 import { TripMap } from '@/components/map/TripMap'
 import { BottomPanel } from '@/components/panels/BottomPanel'
 import { CreateBaseCampDialog } from '@/components/sidebar/CreateBaseCampDialog'
+import { EditBaseCampDialogHost } from '@/components/sidebar/EditBaseCampDialogHost'
 import { MobileBottomSheet } from './MobileBottomSheet'
+import { MobilePlannerSheet } from './MobilePlannerSheet'
 import { useUIStore } from '@/stores/ui-store'
 import { HAS_MAPTILER_KEY } from '@/lib/constants'
 import { Info } from 'lucide-react'
+import { useEffect } from 'react'
 
 function MapTilerBanner() {
   if (HAS_MAPTILER_KEY) return null
@@ -30,20 +33,24 @@ export function AppLayout() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUIStore((s) => s.setSidebarOpen)
 
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 768px)')
+    const syncSidebarWithViewport = () => {
+      setSidebarOpen(mediaQuery.matches)
+    }
+
+    syncSidebarWithViewport()
+    mediaQuery.addEventListener('change', syncSidebarWithViewport)
+
+    return () => mediaQuery.removeEventListener('change', syncSidebarWithViewport)
+  }, [setSidebarOpen])
+
   return (
     <div className="h-screen w-screen flex overflow-hidden bg-background">
-      {/* Mobile Overlay Backdrop */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Sidebar: fixed overlay on mobile, static column on desktop */}
+      {/* Sidebar: nur Desktop-Spalte */}
       <div
         className={[
-          'fixed inset-y-0 left-0 z-40',
+          'hidden md:block fixed inset-y-0 left-0 z-40',
           'md:relative md:z-auto md:translate-x-0',
           'transition-transform duration-200',
           sidebarOpen ? 'translate-x-0' : '-translate-x-full',
@@ -66,12 +73,14 @@ export function AppLayout() {
       </div>
 
       {/* Mobile Bottom Sheet (Itinerary) */}
-      <div className="md:hidden">
+      <div className="md:hidden z-30">
         <MobileBottomSheet />
       </div>
+      <MobilePlannerSheet />
 
       {/* Dialogs */}
       <CreateBaseCampDialog />
+      <EditBaseCampDialogHost />
     </div>
   )
 }

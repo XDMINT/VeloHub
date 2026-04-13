@@ -5,9 +5,12 @@ import { AppLayout } from '@/components/layout/AppLayout'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 30_000,
+      // Production-oriented defaults: fewer background calls, longer cache reuse.
+      staleTime: 2 * 60_000,
+      gcTime: 15 * 60_000,
       retry: 1,
       refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     },
   },
 })

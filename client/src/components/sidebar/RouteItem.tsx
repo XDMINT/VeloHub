@@ -1,17 +1,20 @@
-import { Mountain, TrendingUp, GripVertical } from 'lucide-react'
+import { Mountain, TrendingUp, GripVertical, Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useAppStore } from '@/stores/app-store'
-import { formatDistance, formatElevation } from '@/lib/format'
+import { formatDateShort, formatDistance, formatElevation } from '@/lib/format'
 import type { CyclingRouteResponse } from '@/types/cycling-route'
 
 interface Props {
   route: CyclingRouteResponse
   color: string
   onShowElevation: () => void
+  onDelete: () => void
+  isDeleting?: boolean
 }
 
-export function RouteItem({ route, color, onShowElevation }: Props) {
+export function RouteItem({ route, color, onShowElevation, onDelete, isDeleting = false }: Props) {
   const selectedRouteId = useAppStore((s) => s.selectedRouteId)
   const selectRoute = useAppStore((s) => s.selectRoute)
   const isSelected = selectedRouteId === route.id
@@ -42,7 +45,7 @@ export function RouteItem({ route, color, onShowElevation }: Props) {
           <span
             {...attributes}
             {...listeners}
-            className="cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground shrink-0 touch-none"
+            className="cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground shrink-0 touch-none p-1 -m-1"
             onClick={(e) => e.stopPropagation()}
           >
             <GripVertical className="h-3.5 w-3.5" />
@@ -51,6 +54,20 @@ export function RouteItem({ route, color, onShowElevation }: Props) {
           <span className="font-medium min-w-0 flex-1 whitespace-normal break-all">
             {route.name}
           </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 shrink-0 text-muted-foreground hover:text-destructive"
+            onClick={(e) => {
+              e.stopPropagation()
+              onDelete()
+            }}
+            disabled={isDeleting}
+            title="Tour löschen"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
         </div>
         <div className="flex gap-3 mt-1 ml-9 text-muted-foreground">
           <span className="flex items-center gap-0.5">
@@ -61,6 +78,11 @@ export function RouteItem({ route, color, onShowElevation }: Props) {
             <Mountain className="h-3 w-3" />
             {formatElevation(route.elevationGain)}
           </span>
+          {route.scheduledDate && (
+            <span className="flex items-center gap-0.5">
+              {formatDateShort(route.scheduledDate)}
+            </span>
+          )}
         </div>
       </button>
     </div>

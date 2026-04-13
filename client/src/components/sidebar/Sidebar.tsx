@@ -2,7 +2,8 @@ import { Fragment } from 'react'
 import {
   DndContext,
   closestCenter,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -22,7 +23,7 @@ import { TransferCard } from './TransferCard'
 import { TripSelector } from './TripSelector'
 import { GpxDropzone } from './GpxDropzone'
 import { Button } from '@/components/ui/button'
-import { PanelLeftClose, PanelLeft, BarChart3, MapPin, Plus } from 'lucide-react'
+import { PanelLeftClose, PanelLeft, BarChart3, CalendarDays, MapPin, Plus, X } from 'lucide-react'
 import { useUIStore } from '@/stores/ui-store'
 
 /** Floating open-button shown on the map when sidebar is closed */
@@ -31,7 +32,7 @@ export function SidebarToggleButton() {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   if (sidebarOpen) return null
   return (
-    <div className="absolute top-3 left-3 z-10">
+    <div className="absolute top-3 left-3 z-10 hidden md:block">
       <Button
         variant="outline"
         size="icon"
@@ -45,23 +46,26 @@ export function SidebarToggleButton() {
   )
 }
 
-export function Sidebar() {
+interface SidebarContentProps {
+  mode?: 'desktop' | 'mobile'
+  onClose: () => void
+}
+
+export function SidebarContent({ mode = 'desktop', onClose }: SidebarContentProps) {
+  const isMobile = mode === 'mobile'
   const tripId = useAppStore((s) => s.activeTripId)
   const { data: baseCamps, isLoading } = useBaseCamps(tripId)
   const { data: transfers } = useTransfers(tripId)
-  const sidebarOpen = useUIStore((s) => s.sidebarOpen)
-  const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
   const openCreateCampDialog = useUIStore((s) => s.openCreateCampDialog)
   const reorderBaseCamps = useReorderBaseCamps(tripId ?? '')
 
   const campSensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
   )
 
   useTransferSync({ tripId, baseCamps, transfers })
-
-  if (!sidebarOpen) return null
 
   const sortedCamps = baseCamps
     ? [...baseCamps].sort((a, b) => a.orderIndex - b.orderIndex)
@@ -74,11 +78,14 @@ export function Sidebar() {
     const newIdx = sortedCamps.findIndex((c) => c.id === over.id)
     if (oldIdx === -1 || newIdx === -1) return
     const reordered = arrayMove(sortedCamps, oldIdx, newIdx)
-    reorderBaseCamps.mutate(reordered.map((c, i) => ({ id: c.id, orderIndex: i })))
+    const startIndex = reordered.length > 0 ? Math.min(...reordered.map((c) => c.orderIndex)) : 0
+    reorderBaseCamps.mutate(
+      reordered.map((c, i) => ({ id: c.id, orderIndex: startIndex + i }))
+    )
   }
 
   return (
-    <div className="w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none overflow-x-hidden">
+    <div className={isMobile ? 'bg-background flex flex-col h-full overflow-x-hidden' : 'w-[92vw] max-w-80 md:w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none overflow-x-hidden pt-[env(safe-area-inset-top)]'}>
       {/* Header */}
       <div className="p-3 border-b flex items-center justify-between">
         <TripSelector />
@@ -96,21 +103,33 @@ export function Sidebar() {
               </div>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setBottomPanel('stats')}
-            title="Statistiken"
-          >
-            <BarChart3 className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon" onClick={toggleSidebar} title="Sidebar schließen">
-            <PanelLeftClose className="h-4 w-4" />
+          {!isMobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setBottomPanel('itinerary')}
+              title="Reiseplan"
+            >
+              <CalendarDays className="h-4 w-4" />
+            </Button>
+          )}
+          {!isMobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setBottomPanel('stats')}
+              title="Statistiken"
+            >
+              <BarChart3 className="h-4 w-4" />
+            </Button>
+          )}
+          <Button variant="ghost" size="icon" onClick={onClose} title="Schließen">
+            {isMobile ? <X className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
           </Button>
         </div>
       </div>
 
-      <ScrollArea className="flex-1">
+      <ScrollArea className="flex-1 pb-[env(safe-area-inset-bottom)]">
         <div className="p-3 space-y-1">
           {/* Skeleton */}
           {isLoading && (
@@ -139,7 +158,6 @@ export function Sidebar() {
             </div>
           )}
 
-          {/* ── Interleaved: BaseCamp → Transfer → BaseCamp → … ── */}
           <DndContext
             sensors={campSensors}
             collisionDetection={closestCenter}
@@ -157,11 +175,7 @@ export function Sidebar() {
                     )
                   : undefined
 
-                // Connector anzeigen wenn nächstes Camp existiert und
-                // Transfer entweder vorhanden ODER gerade erstellt wird
-                const showConnector =
-                  !!nextCamp &&
-                  !!transfer
+                const showConnector = !isMobile && !!nextCamp && !!transfer
 
                 return (
                   <Fragment key={camp.id}>
@@ -175,7 +189,6 @@ export function Sidebar() {
             </SortableContext>
           </DndContext>
 
-          {/* GPX Upload */}
           {tripId && baseCamps && baseCamps.length > 0 && (
             <div className="pt-2">
               <GpxDropzone />
@@ -183,8 +196,15 @@ export function Sidebar() {
           )}
         </div>
       </ScrollArea>
-
     </div>
   )
+}
+
+export function Sidebar() {
+  const sidebarOpen = useUIStore((s) => s.sidebarOpen)
+  const toggleSidebar = useUIStore((s) => s.toggleSidebar)
+
+  if (!sidebarOpen) return null
+  return <SidebarContent mode="desktop" onClose={toggleSidebar} />
 }
 

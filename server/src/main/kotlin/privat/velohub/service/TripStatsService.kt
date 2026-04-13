@@ -27,6 +27,47 @@ class TripStatsService(
     private val transferRepository: TransferRepository
 ) {
 
+    private fun stayDays(campArrival: LocalDate, campDeparture: LocalDate): List<LocalDate> {
+        val days = mutableListOf<LocalDate>()
+        var current = campArrival
+        while (current.isBefore(campDeparture)) {
+            days.add(current)
+            current = current.plusDays(1)
+        }
+        return days
+    }
+
+    /**
+     * Legacy-Fallback: Routen ohne scheduledDate werden auf freie Camp-Tage verteilt,
+     * damit bestehende Alt-Daten in Statistiken nicht als 0 Radtage erscheinen.
+     */
+    private fun assignLegacyUnscheduledCyclingDays(
+        baseCamps: List<privat.velohub.entity.BaseCamp>,
+        allRoutes: List<privat.velohub.entity.CyclingRoute>,
+        cyclingDates: MutableSet<LocalDate>
+    ) {
+        val routesByCamp = allRoutes.groupBy { it.baseCamp.id }
+
+        for (camp in baseCamps) {
+            val campId = camp.id ?: continue
+            val campRoutes = routesByCamp[campId].orEmpty()
+            val unscheduledCount = campRoutes.count { it.scheduledDate == null }
+            if (unscheduledCount == 0) continue
+
+            val days = stayDays(camp.arrivalDate, camp.departureDate)
+            if (days.isEmpty()) continue
+
+            val blocked = mutableSetOf<LocalDate>()
+            blocked.addAll(camp.restDays.map { it.date })
+            blocked.addAll(campRoutes.mapNotNull { it.scheduledDate })
+
+            val freeDays = days.filter { it !in blocked }
+            repeat(unscheduledCount) { idx ->
+                cyclingDates.add(freeDays.getOrNull(idx) ?: days.first())
+            }
+        }
+    }
+
     /**
      * Berechnet Trip-weite Statistiken aus allen zugehörigen Entitäten.
      *
@@ -68,6 +109,9 @@ class TripStatsService(
         // Cycling Days: Tage mit mindestens einer geplanten Route
         allRoutes.filter { it.scheduledDate != null }
             .forEach { cyclingDates.add(it.scheduledDate!!) }
+
+        // Bestehende Datensätze ohne scheduledDate ebenfalls berücksichtigen
+        assignLegacyUnscheduledCyclingDays(baseCamps, allRoutes, cyclingDates)
 
         // Transfer Days: Datum des Transfers (explizit oder Fallback)
         allTransfers.forEach { transfer ->

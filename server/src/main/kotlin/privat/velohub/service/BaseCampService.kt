@@ -18,6 +18,7 @@ import privat.velohub.repository.BaseCampRepository
 import privat.velohub.repository.CyclingRouteRepository
 import privat.velohub.repository.TransferRepository
 import privat.velohub.repository.TripRepository
+import java.time.LocalDate
 import java.util.*
 
 @Service
@@ -63,6 +64,8 @@ class BaseCampService(
         baseCamp.departureDate = request.departureDate
         baseCamp.orderIndex = request.orderIndex
 
+        alignPlanDatesToOrder(baseCamp)
+
         val saved = baseCampRepository.save(baseCamp)
         return BaseCampMapper.toResponse(saved)
     }
@@ -84,12 +87,14 @@ class BaseCampService(
         val nextOrder = maxOf(maxRouteOrder, maxRestOrder) + 1
 
         baseCamp.restDays.add(RestDayEntry(date = date, orderIndex = nextOrder))
+        alignPlanDatesToOrder(baseCamp)
         return BaseCampMapper.toResponse(baseCampRepository.save(baseCamp))
     }
 
     fun removeRestDay(baseCampId: UUID, date: java.time.LocalDate): BaseCampResponse {
         val baseCamp = findBaseCampOrThrow(baseCampId)
         baseCamp.restDays.removeIf { it.date == date }
+        alignPlanDatesToOrder(baseCamp)
         return BaseCampMapper.toResponse(baseCampRepository.save(baseCamp))
     }
 
@@ -98,6 +103,7 @@ class BaseCampService(
         items.forEach { item ->
             baseCamp.restDays.find { it.date == item.date }?.orderIndex = item.orderIndex
         }
+        alignPlanDatesToOrder(baseCamp)
         baseCampRepository.save(baseCamp)
     }
 
@@ -141,6 +147,44 @@ class BaseCampService(
         if (!departure.isAfter(arrival)) {
             throw InvalidOperationException("Abreisedatum muss nach dem Ankunftsdatum liegen")
         }
+    }
+
+    private fun alignPlanDatesToOrder(baseCamp: BaseCamp) {
+        val baseCampId = baseCamp.id ?: return
+        val routes = cyclingRouteRepository.findByBaseCampIdOrderByOrderIndexAsc(baseCampId)
+        if (routes.isEmpty() && baseCamp.restDays.isEmpty()) return
+
+        val stayDays = mutableListOf<LocalDate>()
+        var current = baseCamp.arrivalDate
+        while (current.isBefore(baseCamp.departureDate)) {
+            stayDays.add(current)
+            current = current.plusDays(1)
+        }
+        if (stayDays.isEmpty()) return
+
+        data class PlanItem(
+            val orderIndex: Int,
+            val route: privat.velohub.entity.CyclingRoute? = null,
+            val restDay: RestDayEntry? = null
+        )
+        val plan = mutableListOf<PlanItem>()
+        plan.addAll(routes.map { PlanItem(orderIndex = it.orderIndex, route = it) })
+        plan.addAll(baseCamp.restDays.map { PlanItem(orderIndex = it.orderIndex, restDay = it) })
+        plan.sortBy { it.orderIndex }
+
+        var slot = 0
+        for (item in plan) {
+            val date = stayDays.getOrElse(slot) { stayDays.last() }
+            if (item.route != null) {
+                item.route.scheduledDate = date
+            }
+            if (item.restDay != null) {
+                item.restDay.date = date
+            }
+            if (slot < stayDays.lastIndex) slot += 1
+        }
+
+        cyclingRouteRepository.saveAll(routes)
     }
 }
 

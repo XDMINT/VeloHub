@@ -8,6 +8,7 @@ export function useTransfers(tripId: string | null) {
     queryKey: transferKeys.list(tripId!),
     queryFn: () => transfersApi.getAll(tripId!),
     enabled: !!tripId,
+    staleTime: 2 * 60_000,
   })
 }
 
@@ -31,6 +32,7 @@ export function useRecalculateTransfer(tripId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: transferKeys.list(tripId) })
       qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
+      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
     },
   })
 }
@@ -43,6 +45,7 @@ export function useUpdateTransfer(tripId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: transferKeys.list(tripId) })
       qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
+      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
     },
   })
 }

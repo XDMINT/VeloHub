@@ -7,6 +7,7 @@ export function useTrips() {
   return useQuery({
     queryKey: tripKeys.all,
     queryFn: tripsApi.getAll,
+    staleTime: 5 * 60_000,
   })
 }
 
@@ -15,6 +16,7 @@ export function useTrip(id: string | null) {
     queryKey: tripKeys.detail(id!),
     queryFn: () => tripsApi.getById(id!),
     enabled: !!id,
+    staleTime: 2 * 60_000,
   })
 }
 
@@ -23,6 +25,7 @@ export function useTripStats(id: string | null) {
     queryKey: tripKeys.stats(id!),
     queryFn: () => tripsApi.getStats(id!),
     enabled: !!id,
+    staleTime: 45_000,
   })
 }
 

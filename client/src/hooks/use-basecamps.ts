@@ -11,6 +11,7 @@ export function useBaseCamps(tripId: string | null) {
     queryKey: basecampKeys.list(tripId!),
     queryFn: () => basecampsApi.getAll(tripId!),
     enabled: !!tripId,
+    staleTime: 2 * 60_000,
   })
 }
 
@@ -122,6 +123,29 @@ export function useReorderBaseCamps(tripId: string) {
   return useMutation({
     mutationFn: (items: { id: string; orderIndex: number }[]) =>
       basecampsApi.reorderBaseCamps(tripId, items),
+    onMutate: async (items) => {
+      await qc.cancelQueries({ queryKey: basecampKeys.list(tripId) })
+      const previous = qc.getQueryData(basecampKeys.list(tripId))
+
+      qc.setQueryData(basecampKeys.list(tripId), (old: unknown) => {
+        if (!Array.isArray(old)) return old
+        const byId = new Map(items.map((it) => [it.id, it.orderIndex]))
+        return old.map((camp) => {
+          if (!camp || typeof camp !== 'object' || !(camp as { id?: string }).id) return camp
+          const id = (camp as { id: string }).id
+          const nextOrder = byId.get(id)
+          if (nextOrder === undefined) return camp
+          return { ...camp, orderIndex: nextOrder }
+        })
+      })
+
+      return { previous }
+    },
+    onError: (_err, _items, ctx) => {
+      if (ctx?.previous) {
+        qc.setQueryData(basecampKeys.list(tripId), ctx.previous)
+      }
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
       qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })

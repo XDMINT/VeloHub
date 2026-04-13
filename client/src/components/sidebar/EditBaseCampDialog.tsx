@@ -86,7 +86,10 @@ function AddAccommodationForm({
     create.mutate(
       {
         name: name.trim(),
-        location: pickedLocation,
+        location: {
+          longitude: pickedLocation.longitude,
+          latitude: pickedLocation.latitude,
+        },
         checkInDate: checkIn,
         checkOutDate: checkOut,
         bookingUrl: bookingUrl.trim() || null,

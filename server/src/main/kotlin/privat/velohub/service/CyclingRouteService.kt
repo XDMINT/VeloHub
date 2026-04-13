@@ -9,6 +9,7 @@ import privat.velohub.dto.cyclingroute.CyclingRouteUpdateRequest
 import privat.velohub.dto.cyclingroute.ElevationPoint
 import privat.velohub.dto.cyclingroute.ElevationProfileResponse
 import privat.velohub.dto.cyclingroute.RouteReorderRequest
+import privat.velohub.entity.BaseCamp
 import privat.velohub.entity.CyclingRoute
 import privat.velohub.exception.InvalidOperationException
 import privat.velohub.exception.ResourceNotFoundException
@@ -42,12 +43,14 @@ class CyclingRouteService(
     fun create(baseCampId: UUID, request: CyclingRouteCreateRequest): CyclingRouteResponse {
         val baseCamp = findBaseCampOrThrow(baseCampId)
 
-        request.scheduledDate?.let {
+        val scheduledDate = request.scheduledDate ?: suggestScheduledDate(baseCamp)
+
+        scheduledDate?.let {
             validateScheduledDate(it, baseCamp.arrivalDate, baseCamp.departureDate)
         }
 
         val orderIndex = request.orderIndex ?: cyclingRouteRepository.countByBaseCampId(baseCampId)
-        val route = CyclingRouteMapper.toEntity(request, baseCamp, orderIndex)
+        val route = CyclingRouteMapper.toEntity(request.copy(scheduledDate = scheduledDate), baseCamp, orderIndex)
         return CyclingRouteMapper.toResponse(cyclingRouteRepository.save(route))
     }
 
@@ -68,7 +71,9 @@ class CyclingRouteService(
         val baseCamp = findBaseCampOrThrow(baseCampId)
         val gpxResult = gpxService.parse(file)
 
-        scheduledDate?.let {
+        val effectiveScheduledDate = scheduledDate ?: suggestScheduledDate(baseCamp)
+
+        effectiveScheduledDate?.let {
             validateScheduledDate(it, baseCamp.arrivalDate, baseCamp.departureDate)
         }
 
@@ -86,7 +91,7 @@ class CyclingRouteService(
             elevationGain = gpxResult.elevationGain,
             trackGeom = gpxResult.trackGeom,
             orderIndex = orderIndex,
-            scheduledDate = scheduledDate
+            scheduledDate = effectiveScheduledDate
         )
 
         val saved = cyclingRouteRepository.save(route)
@@ -164,10 +169,15 @@ class CyclingRouteService(
     }
 
     fun reorder(request: RouteReorderRequest) {
+        val affectedBaseCampIds = mutableSetOf<UUID>()
         request.items.forEach { item ->
             cyclingRouteRepository.findById(item.id).ifPresent { route ->
                 route.orderIndex = item.orderIndex
+                route.baseCamp.id?.let { affectedBaseCampIds.add(it) }
             }
+        }
+        affectedBaseCampIds.forEach { baseCampId ->
+            baseCampRepository.findById(baseCampId).ifPresent { alignRouteDatesToPlanOrder(it) }
         }
         // Flush erfolgt am Transaktionsende automatisch
     }
@@ -193,5 +203,58 @@ class CyclingRouteService(
                 "Geplantes Datum ($date) muss im Aufenthaltszeitraum des BaseCamps liegen ($arrival bis ${departure.minusDays(1)})"
             )
         }
+    }
+
+    private fun alignRouteDatesToPlanOrder(baseCamp: BaseCamp) {
+        val baseCampId = baseCamp.id ?: return
+        val routes = cyclingRouteRepository.findByBaseCampIdOrderByOrderIndexAsc(baseCampId)
+        if (routes.isEmpty()) return
+
+        val stayDays = mutableListOf<LocalDate>()
+        var current = baseCamp.arrivalDate
+        while (current.isBefore(baseCamp.departureDate)) {
+            stayDays.add(current)
+            current = current.plusDays(1)
+        }
+        if (stayDays.isEmpty()) return
+
+        data class PlanItem(val orderIndex: Int, val route: CyclingRoute?)
+        val plan = mutableListOf<PlanItem>()
+        plan.addAll(routes.map { PlanItem(orderIndex = it.orderIndex, route = it) })
+        plan.addAll(baseCamp.restDays.map { PlanItem(orderIndex = it.orderIndex, route = null) })
+        plan.sortBy { it.orderIndex }
+
+        var slot = 0
+        for (item in plan) {
+            val date = stayDays.getOrElse(slot) { stayDays.last() }
+            if (item.route != null) {
+                item.route.scheduledDate = date
+            }
+            if (slot < stayDays.lastIndex) slot += 1
+        }
+
+        cyclingRouteRepository.saveAll(routes)
+    }
+
+    private fun suggestScheduledDate(baseCamp: BaseCamp): LocalDate? {
+        val stayDays = mutableListOf<LocalDate>()
+        var current = baseCamp.arrivalDate
+        val endExclusive = baseCamp.departureDate
+        while (current.isBefore(endExclusive)) {
+            stayDays.add(current)
+            current = current.plusDays(1)
+        }
+
+        if (stayDays.isEmpty()) return null
+
+        val blockedDays = mutableSetOf<LocalDate>()
+        blockedDays.addAll(baseCamp.restDays.map { it.date })
+        blockedDays.addAll(
+            cyclingRouteRepository
+                .findByBaseCampId(baseCamp.id!!)
+                .mapNotNull { it.scheduledDate }
+        )
+
+        return stayDays.firstOrNull { it !in blockedDays } ?: stayDays.first()
     }
 }

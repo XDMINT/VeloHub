@@ -7,6 +7,7 @@ export function useItinerary(tripId: string | null) {
     queryKey: itineraryKeys.detail(tripId!),
     queryFn: () => itineraryApi.get(tripId!),
     enabled: !!tripId,
+    staleTime: 60_000,
   })
 }
 

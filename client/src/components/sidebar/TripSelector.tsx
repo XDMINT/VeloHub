@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, ChevronDown, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,6 +16,7 @@ import { useTrip } from '@/hooks/use-trips'
 import type { TripResponse } from '@/types/trip'
 
 export function TripSelector() {
+  const containerRef = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const [name, setName] = useState('')
@@ -32,6 +33,20 @@ export function TripSelector() {
   const createTrip = useCreateTrip()
   const updateTrip = useUpdateTrip()
   const deleteTrip = useDeleteTrip()
+
+  useEffect(() => {
+    if (!listOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (!target || !containerRef.current?.contains(target)) {
+        setListOpen(false)
+      }
+    }
+
+    window.addEventListener('pointerdown', handlePointerDown)
+    return () => window.removeEventListener('pointerdown', handlePointerDown)
+  }, [listOpen])
 
   const handleCreate = () => {
     if (!name.trim()) return
@@ -94,7 +109,7 @@ export function TripSelector() {
 
   return (
     <div className="flex items-center gap-2 flex-1 min-w-0">
-      <div className="relative flex-1 min-w-0">
+      <div ref={containerRef} className="relative flex-1 min-w-0">
         <Button
           variant="ghost"
           className="w-full justify-between text-left h-auto py-1.5 px-2 font-semibold"
@@ -105,13 +120,13 @@ export function TripSelector() {
         </Button>
 
         {listOpen && (
-          <div className="absolute top-full left-0 mt-1 w-full bg-background border rounded-lg shadow-lg z-50 py-1 max-h-64 overflow-y-auto">
+          <div className="absolute top-full left-0 mt-1 w-full bg-background border rounded-lg shadow-lg z-50 py-1 max-h-72 overflow-y-auto overflow-x-hidden">
             {trips?.map((t) => (
-              <div key={t.id} className="group flex items-center gap-1 px-1">
+              <div key={t.id} className="group relative flex items-center gap-1 px-1 py-0.5 min-w-0">
                 <Button
                   type="button"
                   variant="ghost"
-                  className="flex-1 justify-start text-left text-sm h-8 px-2"
+                  className="flex-1 justify-start text-left text-sm h-9 px-2 min-w-0 md:pr-16"
                   onClick={() => {
                     setActiveTrip(t.id)
                     setListOpen(false)
@@ -119,27 +134,62 @@ export function TripSelector() {
                 >
                   <span className="truncate">{t.name}</span>
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100"
-                  title="Trip umbenennen"
-                  onClick={() => openRename(t)}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100"
-                  title="Trip löschen"
-                  onClick={() => handleDelete(t.id)}
-                  disabled={deleteTrip.isPending}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+
+                {/* Mobile: Aktionen immer sichtbar */}
+                <div className="flex items-center gap-0.5 md:hidden">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0"
+                    title="Trip umbenennen"
+                    onClick={() => {
+                      openRename(t)
+                      setListOpen(false)
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                    title="Trip löschen"
+                    onClick={() => handleDelete(t.id)}
+                    disabled={deleteTrip.isPending}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+
+                {/* Desktop: Aktionen erst bei Hover/Fokus sichtbar */}
+                <div className="hidden md:flex absolute right-1 top-1/2 -translate-y-1/2 items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    title="Trip umbenennen"
+                    onClick={() => {
+                      openRename(t)
+                      setListOpen(false)
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                    title="Trip löschen"
+                    onClick={() => handleDelete(t.id)}
+                    disabled={deleteTrip.isPending}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
             ))}
             {(!trips || trips.length === 0) && (

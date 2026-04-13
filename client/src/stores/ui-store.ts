@@ -1,12 +1,15 @@
 import { create } from 'zustand'
 
-type PanelTab = 'elevation' | 'stats' | null
+type PanelTab = 'elevation' | 'stats' | 'itinerary' | null
 type EditDialogTab = 'details' | 'hotels'
+type MobilePlannerTab = 'planner' | 'stats'
 
 interface UIState {
   sidebarOpen: boolean
   bottomPanel: PanelTab
   mobileSheetOpen: boolean
+  mobilePlannerOpen: boolean
+  mobilePlannerTab: MobilePlannerTab
   createCampAtLocation: { lng: number; lat: number } | null
   createCampDialogOpen: boolean
   editCampDialogBaseCampId: string | null
@@ -17,6 +20,8 @@ interface UIState {
   setSidebarOpen: (v: boolean) => void
   setBottomPanel: (p: PanelTab) => void
   setMobileSheet: (v: boolean) => void
+  setMobilePlannerOpen: (v: boolean) => void
+  setMobilePlannerTab: (tab: MobilePlannerTab) => void
   setCreateCampAtLocation: (loc: UIState['createCampAtLocation']) => void
   openCreateCampDialog: () => void
   closeCreateCampDialog: () => void
@@ -28,6 +33,8 @@ export const useUIStore = create<UIState>((set) => ({
   sidebarOpen: true,
   bottomPanel: null,
   mobileSheetOpen: false,
+  mobilePlannerOpen: false,
+  mobilePlannerTab: 'planner',
   createCampAtLocation: null,
   createCampDialogOpen: false,
   editCampDialogBaseCampId: null,
@@ -38,6 +45,8 @@ export const useUIStore = create<UIState>((set) => ({
   setSidebarOpen: (v) => set({ sidebarOpen: v }),
   setBottomPanel: (p) => set({ bottomPanel: p }),
   setMobileSheet: (v) => set({ mobileSheetOpen: v }),
+  setMobilePlannerOpen: (v) => set({ mobilePlannerOpen: v }),
+  setMobilePlannerTab: (tab) => set({ mobilePlannerTab: tab }),
   setCreateCampAtLocation: (loc) => set({ createCampAtLocation: loc }),
   openCreateCampDialog: () => set({ createCampDialogOpen: true }),
   closeCreateCampDialog: () => set({ createCampDialogOpen: false, createCampAtLocation: null }),
