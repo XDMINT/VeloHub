@@ -60,13 +60,17 @@ interface Props {
 
 export function BaseCampCard({ camp, index }: Props) {
   const [expanded, setExpanded] = useState(false)
-  const [editOpen, setEditOpen] = useState(false)
   const [addingRestDay, setAddingRestDay] = useState(false)
   const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
   const selectBaseCamp = useAppStore((s) => s.selectBaseCamp)
   const flyTo = useMapStore((s) => s.flyTo)
   const tripId = useAppStore((s) => s.activeTripId)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
+  const editCampDialogBaseCampId = useUIStore((s) => s.editCampDialogBaseCampId)
+  const editCampDialogTab = useUIStore((s) => s.editCampDialogTab)
+  const editCampDialogAccommodationId = useUIStore((s) => s.editCampDialogAccommodationId)
+  const openEditCampDialog = useUIStore((s) => s.openEditCampDialog)
+  const closeEditCampDialog = useUIStore((s) => s.closeEditCampDialog)
 
   const isSelected = selectedBaseCampId === camp.id
   const color = getRouteColor(index)
@@ -159,6 +163,7 @@ export function BaseCampCard({ camp, index }: Props) {
   })()
 
   const hasContent = combined.length > 0
+  const isEditOpen = editCampDialogBaseCampId === camp.id
 
   return (
     <div ref={setCampRef} style={campStyle} className="min-w-0 overflow-hidden">
@@ -194,7 +199,7 @@ export function BaseCampCard({ camp, index }: Props) {
                 className="h-6 w-6 text-muted-foreground hover:text-foreground"
                 onClick={(e) => {
                   e.stopPropagation()
-                  setEditOpen(true)
+                  openEditCampDialog(camp.id)
                 }}
                 title="BaseCamp bearbeiten"
               >
@@ -343,10 +348,15 @@ export function BaseCampCard({ camp, index }: Props) {
         {/* Edit-Dialog */}
         {tripId && (
           <EditBaseCampDialog
-            open={editOpen}
-            onOpenChange={setEditOpen}
+            open={isEditOpen}
+            onOpenChange={(open) => {
+              if (open) openEditCampDialog(camp.id)
+              else closeEditCampDialog()
+            }}
             camp={camp}
             tripId={tripId}
+            initialTab={isEditOpen ? editCampDialogTab : 'details'}
+            initialEditingAccommodationId={isEditOpen ? editCampDialogAccommodationId : null}
           />
         )}
       </Card>

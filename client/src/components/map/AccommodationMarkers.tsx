@@ -1,7 +1,7 @@
-import { Marker, Popup } from 'react-map-gl/maplibre'
+import { Marker } from 'react-map-gl/maplibre'
 import { Building2 } from 'lucide-react'
-import { useState } from 'react'
-import { formatDateShort } from '@/lib/format'
+import { useAppStore } from '@/stores/app-store'
+import { useUIStore } from '@/stores/ui-store'
 import type { AccommodationResponse } from '@/types/accommodation'
 
 interface Props {
@@ -9,7 +9,8 @@ interface Props {
 }
 
 export function AccommodationMarkers({ accommodations }: Props) {
-  const [popupId, setPopupId] = useState<string | null>(null)
+  const selectBaseCamp = useAppStore((s) => s.selectBaseCamp)
+  const openEditCampDialog = useUIStore((s) => s.openEditCampDialog)
 
   return (
     <>
@@ -21,7 +22,11 @@ export function AccommodationMarkers({ accommodations }: Props) {
           anchor="bottom"
           onClick={(e) => {
             e.originalEvent.stopPropagation()
-            setPopupId(acc.id)
+            selectBaseCamp(acc.baseCampId)
+            openEditCampDialog(acc.baseCampId, {
+              tab: 'hotels',
+              accommodationId: acc.id,
+            })
           }}
         >
           <div className="flex flex-col items-center cursor-pointer group">
@@ -34,40 +39,6 @@ export function AccommodationMarkers({ accommodations }: Props) {
           </div>
         </Marker>
       ))}
-
-      {popupId && (() => {
-        const acc = accommodations.find((a) => a.id === popupId)
-        if (!acc) return null
-
-        return (
-          <Popup
-            longitude={acc.location.longitude}
-            latitude={acc.location.latitude}
-            anchor="top"
-            onClose={() => setPopupId(null)}
-            closeButton={true}
-            closeOnClick={false}
-            className="[&_.maplibregl-popup-content]:rounded-lg [&_.maplibregl-popup-content]:p-3 [&_.maplibregl-popup-content]:shadow-lg"
-          >
-            <div className="min-w-[180px] max-w-[260px]">
-              <h3 className="font-semibold text-sm break-words">{acc.name}</h3>
-              <p className="text-xs text-muted-foreground mt-1">
-                {formatDateShort(acc.checkInDate)} - {formatDateShort(acc.checkOutDate)}
-              </p>
-              {acc.bookingUrl && (
-                <a
-                  href={acc.bookingUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs text-primary underline break-all"
-                >
-                  Buchung oeffnen
-                </a>
-              )}
-            </div>
-          </Popup>
-        )
-      })()}
     </>
   )
 }

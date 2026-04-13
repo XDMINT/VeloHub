@@ -1,5 +1,4 @@
-import { Fragment, useEffect, useRef } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { Fragment } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -17,6 +16,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAppStore } from '@/stores/app-store'
 import { useBaseCamps, useReorderBaseCamps } from '@/hooks/use-basecamps'
 import { useTransfers } from '@/hooks/use-transfers'
+import { useTransferSync } from '@/hooks/use-transfer-sync'
 import { BaseCampCard } from './BaseCampCard'
 import { TransferCard } from './TransferCard'
 import { TripSelector } from './TripSelector'
@@ -24,8 +24,6 @@ import { GpxDropzone } from './GpxDropzone'
 import { Button } from '@/components/ui/button'
 import { PanelLeftClose, PanelLeft, BarChart3, MapPin, Plus } from 'lucide-react'
 import { useUIStore } from '@/stores/ui-store'
-import { transfersApi } from '@/api/transfers'
-import { transferKeys, tripKeys, itineraryKeys } from '@/lib/query-keys'
 
 /** Floating open-button shown on the map when sidebar is closed */
 export function SidebarToggleButton() {
@@ -55,77 +53,13 @@ export function Sidebar() {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
   const openCreateCampDialog = useUIStore((s) => s.openCreateCampDialog)
-  const queryClient = useQueryClient()
   const reorderBaseCamps = useReorderBaseCamps(tripId ?? '')
 
   const campSensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   )
 
-  // Verhindert Doppel-Erstellung während eine Anfrage noch läuft
-  const creatingRef = useRef(new Set<string>())
-  // Verhindert Doppel-Löschung während eine Anfrage noch läuft
-  const deletingRef = useRef(new Set<string>())
-
-  // ── Auto-Sync der Transfers (fehlende erstellen, veraltete löschen) ────
-  useEffect(() => {
-    if (!tripId || !baseCamps || !transfers || baseCamps.length < 2) return
-
-    const sorted = [...baseCamps].sort((a, b) => a.orderIndex - b.orderIndex)
-    const desiredPairKeys = new Set<string>()
-
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const from = sorted[i]!
-      const to = sorted[i + 1]!
-      const key = `${from.id}→${to.id}`
-      desiredPairKeys.add(key)
-
-      const exists = transfers.some(
-        (t) => t.fromCampId === from.id && t.toCampId === to.id,
-      )
-      if (exists || creatingRef.current.has(key)) continue
-
-      creatingRef.current.add(key)
-
-      // Transfer-Datum = Abreisetag des fromCamps
-      const scheduledDate = from.departureDate
-
-      transfersApi
-        .create(tripId, { fromCampId: from.id, toCampId: to.id, scheduledDate })
-        .then(() => {
-          creatingRef.current.delete(key)
-          queryClient.invalidateQueries({ queryKey: transferKeys.list(tripId) })
-          queryClient.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
-          queryClient.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
-        })
-        .catch(() => {
-          creatingRef.current.delete(key)
-        })
-    }
-
-    // Alte Transfers entfernen, die nicht mehr zwischen benachbarten Camps liegen
-    for (const transfer of transfers) {
-      const pairKey = `${transfer.fromCampId}→${transfer.toCampId}`
-      if (desiredPairKeys.has(pairKey) || deletingRef.current.has(transfer.id)) continue
-
-      deletingRef.current.add(transfer.id)
-      transfersApi
-        .delete(tripId, transfer.id)
-        .then(() => {
-          deletingRef.current.delete(transfer.id)
-          queryClient.invalidateQueries({ queryKey: transferKeys.list(tripId) })
-          queryClient.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
-          queryClient.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
-
-          if (useAppStore.getState().selectedTransferId === transfer.id) {
-            useAppStore.getState().selectTransfer(null)
-          }
-        })
-        .catch(() => {
-          deletingRef.current.delete(transfer.id)
-        })
-    }
-  }, [tripId, baseCamps, transfers, queryClient])
+  useTransferSync({ tripId, baseCamps, transfers })
 
   if (!sidebarOpen) return null
 
@@ -227,7 +161,7 @@ export function Sidebar() {
                 // Transfer entweder vorhanden ODER gerade erstellt wird
                 const showConnector =
                   !!nextCamp &&
-                  (!!transfer || creatingRef.current.has(`${camp.id}→${nextCamp.id}`))
+                  !!transfer
 
                 return (
                   <Fragment key={camp.id}>

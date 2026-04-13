@@ -10,58 +10,26 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Trash2, Plus, ExternalLink, Hotel, Search, MapPin, X, Loader2 } from 'lucide-react'
+import { Trash2, Plus, ExternalLink, Hotel, Search, MapPin, X, Loader2, Pencil } from 'lucide-react'
 import { useUpdateBaseCamp } from '@/hooks/use-basecamps'
 import {
   useAccommodations,
   useCreateAccommodation,
   useDeleteAccommodation,
+  useUpdateAccommodation,
 } from '@/hooks/use-accommodations'
+import { useGeocoding } from '@/hooks/use-geocoding'
 import { formatDateShort } from '@/lib/format'
-import { MAPTILER_KEY } from '@/lib/constants'
 import type { BaseCampResponse } from '@/types/basecamp'
-
-interface GeoResult {
-  label: string
-  lng: number
-  lat: number
-}
-
-async function geocodeQuery(query: string): Promise<GeoResult[]> {
-  if (!query.trim() || query.length < 2) return []
-  try {
-    if (MAPTILER_KEY) {
-      const res = await fetch(
-        `https://api.maptiler.com/geocoding/${encodeURIComponent(query)}.json?key=${MAPTILER_KEY}&limit=6&language=de`,
-      )
-      const data = await res.json()
-      return (data.features ?? []).map((f: Record<string, unknown>) => ({
-        label: (f.place_name_de as string) || (f.place_name as string),
-        lng: (f.center as number[])[0]!,
-        lat: (f.center as number[])[1]!,
-      }))
-    }
-
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=6&addressdetails=1`,
-      { headers: { 'Accept-Language': 'de' } },
-    )
-    const data = await res.json()
-    return (data as Record<string, string>[]).map((item) => ({
-      label: item.display_name!,
-      lng: parseFloat(item.lon!),
-      lat: parseFloat(item.lat!),
-    }))
-  } catch {
-    return []
-  }
-}
+import type { AccommodationResponse } from '@/types/accommodation'
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   camp: BaseCampResponse
   tripId: string
+  initialTab?: 'details' | 'hotels'
+  initialEditingAccommodationId?: string | null
 }
 
 // ── Hotel hinzufügen (untergeordnetes Formular) ───────────────────────────────
@@ -83,10 +51,8 @@ function AddAccommodationForm({
     label: camp.name,
   })
   const [searchQuery, setSearchQuery] = useState('')
-  const [results, setResults] = useState<GeoResult[]>([])
-  const [searchLoading, setSearchLoading] = useState(false)
   const [open, setOpen] = useState(false)
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const { results, isLoading: searchLoading, setResults } = useGeocoding(searchQuery)
 
   const create = useCreateAccommodation(tripId, camp.id)
 
@@ -113,23 +79,6 @@ function AddAccommodationForm({
       label: camp.name,
     })
   }, [open, camp.id, camp.location.longitude, camp.location.latitude, camp.name])
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    if (!searchQuery.trim() || searchQuery.length < 2) {
-      setResults([])
-      return
-    }
-    debounceRef.current = setTimeout(async () => {
-      setSearchLoading(true)
-      const r = await geocodeQuery(searchQuery)
-      setResults(r)
-      setSearchLoading(false)
-    }, 350)
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current)
-    }
-  }, [searchQuery])
 
   const handleAdd = () => {
     if (!name.trim()) return
@@ -174,38 +123,42 @@ function AddAccommodationForm({
       <div className="space-y-2">
         <Label className="text-xs">Adresse / Ort</Label>
         <div className="relative">
-          <div className={`flex items-center gap-2 rounded-md border px-3 ${searchQuery ? 'border-ring' : ''}`}>
+          <div className={`relative flex items-center ${searchQuery ? 'ring-1 ring-ring rounded-md' : ''}`}>
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <input
+            <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Hoteladresse suchen…"
-              className="flex-1 py-2 text-sm bg-transparent outline-none placeholder:text-muted-foreground"
+              className="pl-2 pr-16"
               autoComplete="off"
             />
             {searchLoading && (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground absolute right-8" />
             )}
             {searchQuery && !searchLoading && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 absolute right-1"
                 onClick={() => {
                   setSearchQuery('')
                   setResults([])
                 }}
               >
                 <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
-              </button>
+              </Button>
             )}
           </div>
 
           {results.length > 0 && (
             <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-md border bg-popover shadow-lg overflow-hidden max-h-48 overflow-y-auto">
               {results.map((r, i) => (
-                <button
+                <Button
                   key={`${r.lng}-${r.lat}-${i}`}
                   type="button"
-                  className="w-full text-left px-3 py-2 text-sm hover:bg-accent flex items-start gap-2"
+                  variant="ghost"
+                  className="w-full justify-start px-3 py-2 h-auto text-sm"
                   onClick={() => {
                     setPickedLocation({
                       longitude: r.lng,
@@ -218,7 +171,7 @@ function AddAccommodationForm({
                 >
                   <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{r.label}</span>
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -271,10 +224,32 @@ function AddAccommodationForm({
 
 // ── Haupt-Dialog ─────────────────────────────────────────────────────────────
 
-export function EditBaseCampDialog({ open, onOpenChange, camp, tripId }: Props) {
+export function EditBaseCampDialog({
+  open,
+  onOpenChange,
+  camp,
+  tripId,
+  initialTab = 'details',
+  initialEditingAccommodationId = null,
+}: Props) {
   const [name, setName] = useState(camp.name)
   const [arrival, setArrival] = useState(camp.arrivalDate)
   const [departure, setDeparture] = useState(camp.departureDate)
+  const [activeTab, setActiveTab] = useState<'details' | 'hotels'>(initialTab)
+
+  const [editingAccommodationId, setEditingAccommodationId] = useState<string | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editCheckIn, setEditCheckIn] = useState(camp.arrivalDate)
+  const [editCheckOut, setEditCheckOut] = useState(camp.departureDate)
+  const [editBookingUrl, setEditBookingUrl] = useState('')
+  const [editLocation, setEditLocation] = useState({
+    longitude: camp.location.longitude,
+    latitude: camp.location.latitude,
+    label: camp.name,
+  })
+  const [editSearchQuery, setEditSearchQuery] = useState('')
+  const { results: editResults, isLoading: editSearchLoading, setResults: setEditResults } = useGeocoding(editSearchQuery)
+  const loadedEditIdRef = useRef<string | null>(null)
 
   // Felder neu befüllen wenn camp sich ändert (z.B. nach Speichern)
   useEffect(() => {
@@ -286,6 +261,64 @@ export function EditBaseCampDialog({ open, onOpenChange, camp, tripId }: Props) 
   const updateCamp = useUpdateBaseCamp(tripId)
   const { data: accommodations } = useAccommodations(tripId, open ? camp.id : null)
   const deleteAccommodation = useDeleteAccommodation(tripId, camp.id)
+  const updateAccommodation = useUpdateAccommodation(tripId, camp.id)
+
+  useEffect(() => {
+    if (!open) return
+    setActiveTab(initialTab)
+    setEditingAccommodationId(initialEditingAccommodationId)
+  }, [open, initialTab, initialEditingAccommodationId])
+
+  const startEditingAccommodation = (acc: AccommodationResponse) => {
+    setEditingAccommodationId(acc.id)
+    setEditName(acc.name)
+    setEditCheckIn(acc.checkInDate)
+    setEditCheckOut(acc.checkOutDate)
+    setEditBookingUrl(acc.bookingUrl ?? '')
+    setEditLocation({
+      longitude: acc.location.longitude,
+      latitude: acc.location.latitude,
+      label: acc.name,
+    })
+    setEditSearchQuery('')
+    setEditResults([])
+    loadedEditIdRef.current = acc.id
+  }
+
+  const cancelEditingAccommodation = () => {
+    setEditingAccommodationId(null)
+    setEditSearchQuery('')
+    setEditResults([])
+    loadedEditIdRef.current = null
+  }
+
+  useEffect(() => {
+    if (!editingAccommodationId || !accommodations) return
+    if (loadedEditIdRef.current === editingAccommodationId) return
+    const acc = accommodations.find((a) => a.id === editingAccommodationId)
+    if (!acc) return
+    startEditingAccommodation(acc)
+  }, [editingAccommodationId, accommodations])
+
+  const handleUpdateAccommodation = () => {
+    if (!editingAccommodationId || !editName.trim()) return
+    updateAccommodation.mutate(
+      {
+        id: editingAccommodationId,
+        data: {
+          name: editName.trim(),
+          location: {
+            longitude: editLocation.longitude,
+            latitude: editLocation.latitude,
+          },
+          checkInDate: editCheckIn,
+          checkOutDate: editCheckOut,
+          bookingUrl: editBookingUrl.trim() || null,
+        },
+      },
+      { onSuccess: cancelEditingAccommodation },
+    )
+  }
 
   const handleSave = () => {
     if (!name.trim()) return
@@ -316,7 +349,7 @@ export function EditBaseCampDialog({ open, onOpenChange, camp, tripId }: Props) 
           </DialogTitle>
         </DialogHeader>
 
-        <Tabs defaultValue="details" className="mt-1">
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'details' | 'hotels')} className="mt-1">
           <TabsList className="w-full">
             <TabsTrigger value="details" className="flex-1">
               Details
@@ -411,20 +444,149 @@ export function EditBaseCampDialog({ open, onOpenChange, camp, tripId }: Props) 
                     </a>
                   )}
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-                  onClick={() => {
-                    if (confirm(`„${acc.name}" löschen?`)) {
-                      deleteAccommodation.mutate(acc.id)
-                    }
-                  }}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
+                <div className="flex gap-1 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                    onClick={() => startEditingAccommodation(acc)}
+                    title="Hotel bearbeiten"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                    onClick={() => {
+                      if (confirm(`„${acc.name}" löschen?`)) {
+                        deleteAccommodation.mutate(acc.id)
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
             ))}
+
+            {editingAccommodationId && (
+              <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Hotel bearbeiten
+                </p>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Name *</Label>
+                  <Input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="Hotelname"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs">Adresse / Ort</Label>
+                  <div className="relative">
+                    <div className={`relative flex items-center ${editSearchQuery ? 'ring-1 ring-ring rounded-md' : ''}`}>
+                      <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <Input
+                        value={editSearchQuery}
+                        onChange={(e) => setEditSearchQuery(e.target.value)}
+                        placeholder="Hoteladresse suchen…"
+                        className="pl-2 pr-16"
+                        autoComplete="off"
+                      />
+                      {editSearchLoading && (
+                        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground absolute right-8" />
+                      )}
+                      {editSearchQuery && !editSearchLoading && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 absolute right-1"
+                          onClick={() => {
+                            setEditSearchQuery('')
+                            setEditResults([])
+                          }}
+                        >
+                          <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+                        </Button>
+                      )}
+                    </div>
+
+                    {editResults.length > 0 && (
+                      <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-md border bg-popover shadow-lg overflow-hidden max-h-48 overflow-y-auto">
+                        {editResults.map((r, i) => (
+                          <Button
+                            key={`${r.lng}-${r.lat}-${i}`}
+                            type="button"
+                            variant="ghost"
+                            className="w-full justify-start px-3 py-2 h-auto text-sm"
+                            onClick={() => {
+                              setEditLocation({
+                                longitude: r.lng,
+                                latitude: r.lat,
+                                label: r.label,
+                              })
+                              setEditSearchQuery('')
+                              setEditResults([])
+                            }}
+                          >
+                            <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                            <span className="truncate">{r.label}</span>
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span className="truncate">{editLocation.label}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Check-in</Label>
+                    <Input type="date" value={editCheckIn} onChange={(e) => setEditCheckIn(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Check-out</Label>
+                    <Input type="date" value={editCheckOut} onChange={(e) => setEditCheckOut(e.target.value)} />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Booking-URL</Label>
+                  <Input
+                    value={editBookingUrl}
+                    onChange={(e) => setEditBookingUrl(e.target.value)}
+                    placeholder="https://booking.com/..."
+                  />
+                </div>
+
+                {updateAccommodation.isError && (
+                  <p className="text-xs text-destructive">Fehler beim Speichern.</p>
+                )}
+
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    onClick={handleUpdateAccommodation}
+                    disabled={!editName.trim() || updateAccommodation.isPending}
+                    className="flex-1"
+                  >
+                    {updateAccommodation.isPending ? 'Speichert…' : 'Hotel speichern'}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={cancelEditingAccommodation}>
+                    Abbrechen
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* Hotel hinzufügen */}
             <AddAccommodationForm tripId={tripId} camp={camp} />
