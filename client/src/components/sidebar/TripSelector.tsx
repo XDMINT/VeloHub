@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, ChevronDown } from 'lucide-react'
+import { Plus, ChevronDown, Pencil, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,21 +10,28 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useTrips, useCreateTrip } from '@/hooks/use-trips'
+import { useTrips, useCreateTrip, useUpdateTrip, useDeleteTrip } from '@/hooks/use-trips'
 import { useAppStore } from '@/stores/app-store'
 import { useTrip } from '@/hooks/use-trips'
+import type { TripResponse } from '@/types/trip'
 
 export function TripSelector() {
   const [open, setOpen] = useState(false)
   const [listOpen, setListOpen] = useState(false)
   const [name, setName] = useState('')
   const [desc, setDesc] = useState('')
+  const [renameOpen, setRenameOpen] = useState(false)
+  const [tripToEdit, setTripToEdit] = useState<TripResponse | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editDesc, setEditDesc] = useState('')
 
   const tripId = useAppStore((s) => s.activeTripId)
   const setActiveTrip = useAppStore((s) => s.setActiveTrip)
   const { data: trips } = useTrips()
   const { data: activeTrip } = useTrip(tripId)
   const createTrip = useCreateTrip()
+  const updateTrip = useUpdateTrip()
+  const deleteTrip = useDeleteTrip()
 
   const handleCreate = () => {
     if (!name.trim()) return
@@ -41,31 +48,99 @@ export function TripSelector() {
     )
   }
 
+  const openRename = (trip: TripResponse) => {
+    setTripToEdit(trip)
+    setEditName(trip.name)
+    setEditDesc(trip.description ?? '')
+    setRenameOpen(true)
+  }
+
+  const handleRename = () => {
+    if (!tripToEdit || !editName.trim()) return
+    updateTrip.mutate(
+      {
+        id: tripToEdit.id,
+        data: {
+          name: editName.trim(),
+          description: editDesc.trim() || null,
+        },
+      },
+      {
+        onSuccess: (updated) => {
+          if (tripId === updated.id) {
+            setActiveTrip(updated.id)
+          }
+          setRenameOpen(false)
+          setTripToEdit(null)
+        },
+      },
+    )
+  }
+
+  const handleDelete = (id: string) => {
+    const toDelete = trips?.find((t) => t.id === id)
+    if (!toDelete) return
+    if (!confirm(`Trip „${toDelete.name}“ löschen?`)) return
+
+    deleteTrip.mutate(id, {
+      onSuccess: () => {
+        if (tripId === id) {
+          const next = trips?.find((t) => t.id !== id)
+          setActiveTrip(next?.id ?? null)
+        }
+      },
+    })
+  }
+
   return (
     <div className="flex items-center gap-2 flex-1 min-w-0">
       <div className="relative flex-1 min-w-0">
         <Button
           variant="ghost"
-          className="w-full justify-start text-left h-auto py-1 px-2 font-semibold truncate"
+          className="w-full justify-between text-left h-auto py-1.5 px-2 font-semibold"
           onClick={() => setListOpen(!listOpen)}
         >
-          <span className="truncate">{activeTrip?.name ?? 'Trip wählen…'}</span>
+          <span className="truncate pr-2">{activeTrip?.name ?? 'Trip wählen…'}</span>
           <ChevronDown className="h-3 w-3 ml-1 shrink-0" />
         </Button>
 
         {listOpen && (
-          <div className="absolute top-full left-0 mt-1 w-full bg-background border rounded-lg shadow-lg z-50 py-1">
+          <div className="absolute top-full left-0 mt-1 w-full bg-background border rounded-lg shadow-lg z-50 py-1 max-h-64 overflow-y-auto">
             {trips?.map((t) => (
-              <button
-                key={t.id}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-accent transition-colors truncate"
-                onClick={() => {
-                  setActiveTrip(t.id)
-                  setListOpen(false)
-                }}
-              >
-                {t.name}
-              </button>
+              <div key={t.id} className="group flex items-center gap-1 px-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="flex-1 justify-start text-left text-sm h-8 px-2"
+                  onClick={() => {
+                    setActiveTrip(t.id)
+                    setListOpen(false)
+                  }}
+                >
+                  <span className="truncate">{t.name}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100"
+                  title="Trip umbenennen"
+                  onClick={() => openRename(t)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:opacity-100"
+                  title="Trip löschen"
+                  onClick={() => handleDelete(t.id)}
+                  disabled={deleteTrip.isPending}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             ))}
             {(!trips || trips.length === 0) && (
               <p className="px-3 py-2 text-sm text-muted-foreground">Keine Trips vorhanden</p>
@@ -110,6 +185,43 @@ export function TripSelector() {
               className="w-full"
             >
               {createTrip.isPending ? 'Erstelle…' : 'Trip erstellen'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Trip umbenennen</DialogTitle>
+            <DialogDescription>Bearbeite Name und optionale Beschreibung.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="space-y-2">
+              <Label htmlFor="trip-edit-name">Name *</Label>
+              <Input
+                id="trip-edit-name"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="z. B. Südtirol 2026"
+                onKeyDown={(e) => e.key === 'Enter' && handleRename()}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="trip-edit-desc">Beschreibung</Label>
+              <Input
+                id="trip-edit-desc"
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+            <Button
+              onClick={handleRename}
+              disabled={!editName.trim() || updateTrip.isPending}
+              className="w-full"
+            >
+              {updateTrip.isPending ? 'Speichere…' : 'Änderungen speichern'}
             </Button>
           </div>
         </DialogContent>

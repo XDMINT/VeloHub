@@ -7,13 +7,15 @@ import privat.velohub.dto.trip.TripResponse
 import privat.velohub.dto.trip.TripUpdateRequest
 import privat.velohub.exception.ResourceNotFoundException
 import privat.velohub.mapper.TripMapper
+import privat.velohub.repository.TransferRepository
 import privat.velohub.repository.TripRepository
 import java.util.*
 
 @Service
 @Transactional
 class TripService(
-    private val tripRepository: TripRepository
+    private val tripRepository: TripRepository,
+    private val transferRepository: TransferRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -45,10 +47,15 @@ class TripService(
     }
 
     fun delete(id: UUID) {
-        if (!tripRepository.existsById(id)) {
-            throw ResourceNotFoundException("Trip mit ID $id nicht gefunden")
-        }
-        tripRepository.deleteById(id)
+        val trip = tripRepository.findById(id)
+            .orElseThrow { ResourceNotFoundException("Trip mit ID $id nicht gefunden") }
+
+        // Transfers zuerst entfernen: verhindert FK-Null-Updates auf from_camp_id/to_camp_id
+        // beim anschließenden Entfernen der BaseCamps.
+        transferRepository.deleteByTripId(id)
+
+        // Entität löschen, damit Cascades für BaseCamps/Accommodations/Routes greifen.
+        tripRepository.delete(trip)
     }
 }
 
