@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Trash2, Plus, ExternalLink, Hotel } from 'lucide-react'
+import { Trash2, Plus, ExternalLink, Hotel, Search, MapPin, X, Loader2 } from 'lucide-react'
 import { useUpdateBaseCamp } from '@/hooks/use-basecamps'
 import {
   useAccommodations,
@@ -18,7 +18,44 @@ import {
   useDeleteAccommodation,
 } from '@/hooks/use-accommodations'
 import { formatDateShort } from '@/lib/format'
+import { MAPTILER_KEY } from '@/lib/constants'
 import type { BaseCampResponse } from '@/types/basecamp'
+
+interface GeoResult {
+  label: string
+  lng: number
+  lat: number
+}
+
+async function geocodeQuery(query: string): Promise<GeoResult[]> {
+  if (!query.trim() || query.length < 2) return []
+  try {
+    if (MAPTILER_KEY) {
+      const res = await fetch(
+        `https://api.maptiler.com/geocoding/${encodeURIComponent(query)}.json?key=${MAPTILER_KEY}&limit=6&language=de`,
+      )
+      const data = await res.json()
+      return (data.features ?? []).map((f: Record<string, unknown>) => ({
+        label: (f.place_name_de as string) || (f.place_name as string),
+        lng: (f.center as number[])[0]!,
+        lat: (f.center as number[])[1]!,
+      }))
+    }
+
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=6&addressdetails=1`,
+      { headers: { 'Accept-Language': 'de' } },
+    )
+    const data = await res.json()
+    return (data as Record<string, string>[]).map((item) => ({
+      label: item.display_name!,
+      lng: parseFloat(item.lon!),
+      lat: parseFloat(item.lat!),
+    }))
+  } catch {
+    return []
+  }
+}
 
 interface Props {
   open: boolean
@@ -40,7 +77,16 @@ function AddAccommodationForm({
   const [checkIn, setCheckIn] = useState(camp.arrivalDate)
   const [checkOut, setCheckOut] = useState(camp.departureDate)
   const [bookingUrl, setBookingUrl] = useState('')
+  const [pickedLocation, setPickedLocation] = useState({
+    longitude: camp.location.longitude,
+    latitude: camp.location.latitude,
+    label: camp.name,
+  })
+  const [searchQuery, setSearchQuery] = useState('')
+  const [results, setResults] = useState<GeoResult[]>([])
+  const [searchLoading, setSearchLoading] = useState(false)
   const [open, setOpen] = useState(false)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const create = useCreateAccommodation(tripId, camp.id)
 
@@ -49,15 +95,48 @@ function AddAccommodationForm({
     setCheckIn(camp.arrivalDate)
     setCheckOut(camp.departureDate)
     setBookingUrl('')
+    setPickedLocation({
+      longitude: camp.location.longitude,
+      latitude: camp.location.latitude,
+      label: camp.name,
+    })
+    setSearchQuery('')
+    setResults([])
     setOpen(false)
   }
+
+  useEffect(() => {
+    if (!open) return
+    setPickedLocation({
+      longitude: camp.location.longitude,
+      latitude: camp.location.latitude,
+      label: camp.name,
+    })
+  }, [open, camp.id, camp.location.longitude, camp.location.latitude, camp.name])
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    if (!searchQuery.trim() || searchQuery.length < 2) {
+      setResults([])
+      return
+    }
+    debounceRef.current = setTimeout(async () => {
+      setSearchLoading(true)
+      const r = await geocodeQuery(searchQuery)
+      setResults(r)
+      setSearchLoading(false)
+    }, 350)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [searchQuery])
 
   const handleAdd = () => {
     if (!name.trim()) return
     create.mutate(
       {
         name: name.trim(),
-        location: camp.location,
+        location: pickedLocation,
         checkInDate: checkIn,
         checkOutDate: checkOut,
         bookingUrl: bookingUrl.trim() || null,
@@ -90,6 +169,65 @@ function AddAccommodationForm({
           autoFocus
           onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
         />
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-xs">Adresse / Ort</Label>
+        <div className="relative">
+          <div className={`flex items-center gap-2 rounded-md border px-3 ${searchQuery ? 'border-ring' : ''}`}>
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Hoteladresse suchen…"
+              className="flex-1 py-2 text-sm bg-transparent outline-none placeholder:text-muted-foreground"
+              autoComplete="off"
+            />
+            {searchLoading && (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
+            )}
+            {searchQuery && !searchLoading && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('')
+                  setResults([])
+                }}
+              >
+                <X className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" />
+              </button>
+            )}
+          </div>
+
+          {results.length > 0 && (
+            <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-md border bg-popover shadow-lg overflow-hidden max-h-48 overflow-y-auto">
+              {results.map((r, i) => (
+                <button
+                  key={`${r.lng}-${r.lat}-${i}`}
+                  type="button"
+                  className="w-full text-left px-3 py-2 text-sm hover:bg-accent flex items-start gap-2"
+                  onClick={() => {
+                    setPickedLocation({
+                      longitude: r.lng,
+                      latitude: r.lat,
+                      label: r.label,
+                    })
+                    setSearchQuery('')
+                    setResults([])
+                  }}
+                >
+                  <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{r.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <span className="truncate">{pickedLocation.label}</span>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">

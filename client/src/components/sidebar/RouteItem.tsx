@@ -2,7 +2,7 @@ import { Mountain, TrendingUp, GripVertical } from 'lucide-react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useAppStore } from '@/stores/app-store'
-import { formatDistance, formatElevation, formatDateShort } from '@/lib/format'
+import { formatDistance, formatElevation } from '@/lib/format'
 import type { CyclingRouteResponse } from '@/types/cycling-route'
 
 interface Props {
@@ -26,9 +26,9 @@ export function RouteItem({ route, color, onShowElevation }: Props) {
   }
 
   return (
-    <div ref={setNodeRef} style={style}>
+    <div ref={setNodeRef} style={style} className="min-w-0 overflow-hidden">
       <button
-        className={`w-full text-left p-2 rounded-lg text-xs transition-all ${
+        className={`w-full min-w-0 overflow-hidden text-left p-2 rounded-lg text-xs transition-all ${
           isSelected ? 'bg-accent shadow-sm' : 'hover:bg-muted/50'
         }`}
         onClick={(e) => {
@@ -37,7 +37,7 @@ export function RouteItem({ route, color, onShowElevation }: Props) {
           onShowElevation()
         }}
       >
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-start gap-1.5 min-w-0">
           {/* Drag handle */}
           <span
             {...attributes}
@@ -47,8 +47,10 @@ export function RouteItem({ route, color, onShowElevation }: Props) {
           >
             <GripVertical className="h-3.5 w-3.5" />
           </span>
-          <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-          <span className="font-medium truncate">{route.name}</span>
+          <div className="w-2 h-2 rounded-full shrink-0 mt-1" style={{ backgroundColor: color }} />
+          <span className="font-medium min-w-0 flex-1 whitespace-normal break-all">
+            {route.name}
+          </span>
         </div>
         <div className="flex gap-3 mt-1 ml-9 text-muted-foreground">
           <span className="flex items-center gap-0.5">
@@ -59,9 +61,6 @@ export function RouteItem({ route, color, onShowElevation }: Props) {
             <Mountain className="h-3 w-3" />
             {formatElevation(route.elevationGain)}
           </span>
-          {route.scheduledDate && (
-            <span>{formatDateShort(route.scheduledDate)}</span>
-          )}
         </div>
       </button>
     </div>

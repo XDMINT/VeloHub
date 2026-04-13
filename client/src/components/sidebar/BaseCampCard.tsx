@@ -161,9 +161,9 @@ export function BaseCampCard({ camp, index }: Props) {
   const hasContent = combined.length > 0
 
   return (
-    <div ref={setCampRef} style={campStyle}>
+    <div ref={setCampRef} style={campStyle} className="min-w-0 overflow-hidden">
       <Card
-        className={`transition-all cursor-pointer ${
+        className={`transition-all cursor-pointer overflow-hidden ${
           isSelected ? 'ring-2 shadow-md' : 'hover:shadow-sm'
         }`}
         style={{ borderLeftColor: color, borderLeftWidth: 4 }}
@@ -171,7 +171,7 @@ export function BaseCampCard({ camp, index }: Props) {
       >
         <CardHeader className="p-3 pb-2">
           <div className="flex items-start justify-between">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               {/* Drag-Handle für BaseCamp-Reihenfolge */}
               <span
                 {...campAttributes}

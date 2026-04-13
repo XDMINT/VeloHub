@@ -37,6 +37,19 @@ class GpxService {
         val simplifiedPointCount: Int
     )
 
+    /** Entfernt bekannte generische Prefixe (z. B. von Komoot-Exporten) */
+    private fun stripGenericGpxPrefix(name: String): String? {
+        val genericPrefixes = listOf("gpx download", "gpx export", "komoot gpx")
+        val lower = name.lowercase()
+        for (prefix in genericPrefixes) {
+            if (lower.startsWith(prefix)) {
+                val stripped = name.substring(prefix.length).trimStart(' ', '-', '–', ':', '_')
+                return stripped.ifBlank { null }
+            }
+        }
+        return name.ifBlank { null }
+    }
+
     /**
      * Parst eine GPX-Datei und gibt ein optimiertes Ergebnis zurück.
      *
@@ -80,8 +93,16 @@ class GpxService {
 
         doc.documentElement.normalize()
 
-        // Track-Name: zuerst im <trk>, dann global im <gpx>
-        val gpxName = doc.getElementsByTagName("name").item(0)?.textContent?.trim()
+        // Track-Name: <trk><name> bevorzugt (enthält echten Tournamen),
+        // dann <metadata><name>, dann erstes <name> – jeweils ohne generische Prefixe
+        val trkName = (doc.getElementsByTagName("trk").item(0) as? Element)
+            ?.getElementsByTagName("name")?.item(0)?.textContent?.trim()
+        val metaName = (doc.getElementsByTagName("metadata").item(0) as? Element)
+            ?.getElementsByTagName("name")?.item(0)?.textContent?.trim()
+        val rawName = trkName?.takeIf { it.isNotBlank() }
+            ?: metaName?.takeIf { it.isNotBlank() }
+            ?: doc.getElementsByTagName("name").item(0)?.textContent?.trim()
+        val gpxName = rawName?.let { stripGenericGpxPrefix(it) }
 
         // Punkte-Quelle ermitteln: <trkpt> bevorzugt, <rtept> als Fallback
         var pointNodes = doc.getElementsByTagName("trkpt")

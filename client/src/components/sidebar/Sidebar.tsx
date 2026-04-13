@@ -64,17 +64,21 @@ export function Sidebar() {
 
   // Verhindert Doppel-Erstellung während eine Anfrage noch läuft
   const creatingRef = useRef(new Set<string>())
+  // Verhindert Doppel-Löschung während eine Anfrage noch läuft
+  const deletingRef = useRef(new Set<string>())
 
-  // ── Auto-Erstellung fehlender Transfers ─────────────────────────────────
+  // ── Auto-Sync der Transfers (fehlende erstellen, veraltete löschen) ────
   useEffect(() => {
     if (!tripId || !baseCamps || !transfers || baseCamps.length < 2) return
 
     const sorted = [...baseCamps].sort((a, b) => a.orderIndex - b.orderIndex)
+    const desiredPairKeys = new Set<string>()
 
     for (let i = 0; i < sorted.length - 1; i++) {
       const from = sorted[i]!
       const to = sorted[i + 1]!
       const key = `${from.id}→${to.id}`
+      desiredPairKeys.add(key)
 
       const exists = transfers.some(
         (t) => t.fromCampId === from.id && t.toCampId === to.id,
@@ -98,6 +102,29 @@ export function Sidebar() {
           creatingRef.current.delete(key)
         })
     }
+
+    // Alte Transfers entfernen, die nicht mehr zwischen benachbarten Camps liegen
+    for (const transfer of transfers) {
+      const pairKey = `${transfer.fromCampId}→${transfer.toCampId}`
+      if (desiredPairKeys.has(pairKey) || deletingRef.current.has(transfer.id)) continue
+
+      deletingRef.current.add(transfer.id)
+      transfersApi
+        .delete(tripId, transfer.id)
+        .then(() => {
+          deletingRef.current.delete(transfer.id)
+          queryClient.invalidateQueries({ queryKey: transferKeys.list(tripId) })
+          queryClient.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
+          queryClient.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+
+          if (useAppStore.getState().selectedTransferId === transfer.id) {
+            useAppStore.getState().selectTransfer(null)
+          }
+        })
+        .catch(() => {
+          deletingRef.current.delete(transfer.id)
+        })
+    }
   }, [tripId, baseCamps, transfers, queryClient])
 
   if (!sidebarOpen) return null
@@ -117,7 +144,7 @@ export function Sidebar() {
   }
 
   return (
-    <div className="w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none">
+    <div className="w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none overflow-x-hidden">
       {/* Header */}
       <div className="p-3 border-b flex items-center justify-between">
         <TripSelector />

@@ -12,10 +12,12 @@ import { useUIStore } from '@/stores/ui-store'
 import { useAppStore } from '@/stores/app-store'
 import { useBaseCamps } from '@/hooks/use-basecamps'
 import { useTransfers } from '@/hooks/use-transfers'
+import { useAccommodations } from '@/hooks/use-accommodations'
 import { BaseCampMarkers } from './BaseCampMarkers'
 import { RouteLayers } from './RouteLayers'
 import { TransferLayers } from './TransferLayers'
 import { ElevationMarker } from './ElevationMarker'
+import { AccommodationMarkers } from './AccommodationMarkers'
 import { SidebarToggleButton } from '@/components/sidebar/Sidebar'
 
 export function TripMap() {
@@ -25,11 +27,13 @@ export function TripMap() {
   const setCreateCampAtLocation = useUIStore((s) => s.setCreateCampAtLocation)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
   const tripId = useAppStore((s) => s.activeTripId)
+  const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
   const selectRoute = useAppStore((s) => s.selectRoute)
   const selectTransfer = useAppStore((s) => s.selectTransfer)
 
   const { data: baseCamps } = useBaseCamps(tripId)
   const { data: transfers } = useTransfers(tripId)
+  const { data: accommodations } = useAccommodations(tripId, selectedBaseCampId)
 
   const interactiveLayerIds = useMemo(
     () => [
@@ -86,6 +90,9 @@ export function TripMap() {
       <SidebarToggleButton />
 
       {baseCamps && <BaseCampMarkers baseCamps={baseCamps} />}
+      {accommodations && accommodations.length > 0 && (
+        <AccommodationMarkers accommodations={accommodations} />
+      )}
       {baseCamps && tripId && <RouteLayers tripId={tripId} baseCamps={baseCamps} />}
       {transfers && baseCamps && (
         <TransferLayers transfers={transfers} baseCamps={baseCamps} />
