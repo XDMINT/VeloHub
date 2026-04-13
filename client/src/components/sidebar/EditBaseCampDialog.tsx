@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { DatePicker } from '@/components/ui/date-picker'
 import { Trash2, Plus, ExternalLink, Hotel, Search, MapPin, X, Loader2, Pencil } from 'lucide-react'
 import { useUpdateBaseCamp } from '@/hooks/use-basecamps'
 import {
@@ -186,11 +187,11 @@ function AddAccommodationForm({
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1.5">
           <Label className="text-xs">Check-in</Label>
-          <Input type="date" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+          <DatePicker value={checkIn} onChange={setCheckIn} placeholder="Check-in wählen" />
         </div>
         <div className="space-y-1.5">
           <Label className="text-xs">Check-out</Label>
-          <Input type="date" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+          <DatePicker value={checkOut} onChange={setCheckOut} placeholder="Check-out wählen" />
         </div>
       </div>
 
@@ -381,21 +382,11 @@ export function EditBaseCampDialog({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
                 <Label htmlFor="edit-arrival">Ankunft</Label>
-                <Input
-                  id="edit-arrival"
-                  type="date"
-                  value={arrival}
-                  onChange={(e) => setArrival(e.target.value)}
-                />
+                <DatePicker value={arrival} onChange={setArrival} placeholder="Ankunft wählen" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-departure">Abreise</Label>
-                <Input
-                  id="edit-departure"
-                  type="date"
-                  value={departure}
-                  onChange={(e) => setDeparture(e.target.value)}
-                />
+                <DatePicker value={departure} onChange={setDeparture} placeholder="Abreise wählen" />
               </div>
             </div>
 
@@ -551,11 +542,11 @@ export function EditBaseCampDialog({
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1.5">
                     <Label className="text-xs">Check-in</Label>
-                    <Input type="date" value={editCheckIn} onChange={(e) => setEditCheckIn(e.target.value)} />
+                    <DatePicker value={editCheckIn} onChange={setEditCheckIn} placeholder="Check-in wählen" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Check-out</Label>
-                    <Input type="date" value={editCheckOut} onChange={(e) => setEditCheckOut(e.target.value)} />
+                    <DatePicker value={editCheckOut} onChange={setEditCheckOut} placeholder="Check-out wählen" />
                   </div>
                 </div>
 
