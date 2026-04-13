@@ -26,7 +26,7 @@ class Accommodation(
     @Column
     var bookingUrl: String? = null,
 
-    /** Eincheckdatum – muss innerhalb des BaseCamp-Aufenthalts liegen */
+    /** Eincheckdatum – muss inner halb des BaseCamp-Aufenthalts liegen */
     @Column(nullable = false)
     var checkInDate: LocalDate,
 
