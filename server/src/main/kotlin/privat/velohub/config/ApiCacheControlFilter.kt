@@ -16,18 +16,11 @@ class ApiCacheControlFilter : OncePerRequestFilter() {
         response: HttpServletResponse,
         filterChain: FilterChain
     ) {
-        val uri = request.requestURI
-
-        val cacheControl = when {
-            uri.contains("/itinerary") || uri.contains("/stats") ->
-                "public, max-age=20, stale-while-revalidate=60"
-            uri.endsWith("/trips") || uri.contains("/basecamps") || uri.contains("/transfers") ->
-                "public, max-age=60, stale-while-revalidate=120"
-            else ->
-                "public, max-age=30, stale-while-revalidate=60"
-        }
-
-        response.setHeader("Cache-Control", cacheControl)
+        // API data is highly dynamic (create/update/delete in active sessions).
+        // Force revalidation to avoid stale lists until hard reload.
+        response.setHeader("Cache-Control", "private, no-cache, max-age=0, must-revalidate")
+        response.setHeader("Pragma", "no-cache")
+        response.setHeader("Expires", "0")
         filterChain.doFilter(request, response)
     }
 }

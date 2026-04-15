@@ -1,0 +1,12 @@
+# Netlify cache policy for Vite SPA
+# Ensure fresh app shell while keeping hashed assets fast.
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
