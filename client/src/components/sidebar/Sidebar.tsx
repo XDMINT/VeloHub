@@ -23,7 +23,7 @@ import { TransferCard } from './TransferCard'
 import { TripSelector } from './TripSelector'
 import { GpxDropzone } from './GpxDropzone'
 import { Button } from '@/components/ui/button'
-import { PanelLeftClose, PanelLeft, BarChart3, CalendarDays, MapPin, Plus, X } from 'lucide-react'
+import { PanelLeftClose, PanelLeft, BarChart3, CalendarDays, MapPin, Plus } from 'lucide-react'
 import { useUIStore } from '@/stores/ui-store'
 
 /** Floating open-button shown on the map when sidebar is closed */
@@ -62,7 +62,7 @@ export function SidebarContent({ mode = 'desktop', onClose }: SidebarContentProp
 
   const campSensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 320, tolerance: 12 } }),
   )
 
   useTransferSync({ tripId, baseCamps, transfers })
@@ -84,8 +84,21 @@ export function SidebarContent({ mode = 'desktop', onClose }: SidebarContentProp
     )
   }
 
+  const moveBaseCampByOffset = (campId: string, offset: -1 | 1) => {
+    const oldIdx = sortedCamps.findIndex((c) => c.id === campId)
+    if (oldIdx === -1) return
+    const newIdx = oldIdx + offset
+    if (newIdx < 0 || newIdx >= sortedCamps.length) return
+
+    const reordered = arrayMove(sortedCamps, oldIdx, newIdx)
+    const startIndex = reordered.length > 0 ? Math.min(...reordered.map((c) => c.orderIndex)) : 0
+    reorderBaseCamps.mutate(
+      reordered.map((c, i) => ({ id: c.id, orderIndex: startIndex + i }))
+    )
+  }
+
   return (
-    <div className={isMobile ? 'bg-background flex flex-col h-full overflow-x-hidden' : 'w-[92vw] max-w-80 md:w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none overflow-x-hidden pt-[env(safe-area-inset-top)]'}>
+    <div className={isMobile ? 'bg-background flex flex-col h-full min-h-0 overflow-hidden' : 'w-[92vw] max-w-80 md:w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none overflow-x-hidden pt-[env(safe-area-inset-top)]'}>
       {/* Header */}
       <div className="p-3 border-b flex items-center justify-between">
         <TripSelector />
@@ -123,12 +136,81 @@ export function SidebarContent({ mode = 'desktop', onClose }: SidebarContentProp
               <BarChart3 className="h-4 w-4" />
             </Button>
           )}
-          <Button variant="ghost" size="icon" onClick={onClose} title="Schließen">
-            {isMobile ? <X className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          </Button>
+          {!isMobile && (
+            <Button variant="ghost" size="icon" onClick={onClose} title="Schließen">
+              <PanelLeftClose className="h-4 w-4" />
+            </Button>
+          )}
         </div>
       </div>
 
+      {isMobile ? (
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] touch-pan-y [webkit-overflow-scrolling:touch]">
+          <div className="p-3 space-y-1">
+            {/* Skeleton */}
+            {isLoading && (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-32 rounded-xl bg-muted animate-pulse" />
+                ))}
+              </div>
+            )}
+
+            {/* Kein Trip ausgewählt */}
+            {!isLoading && !tripId && (
+              <div className="text-center py-12 text-muted-foreground text-sm">
+                <p className="font-medium mb-1">Willkommen bei VeloHub 🚴</p>
+                <p>Erstelle oben einen neuen Trip,</p>
+                <p>um loszuplanen.</p>
+              </div>
+            )}
+
+            {/* Keine BaseCamps */}
+            {baseCamps && baseCamps.length === 0 && tripId && (
+              <div className="text-center py-12 text-muted-foreground text-sm">
+                <p className="font-medium mb-1">Noch keine BaseCamps</p>
+                <p>Doppelklicke auf die Karte,</p>
+                <p>um ein BaseCamp zu erstellen.</p>
+              </div>
+            )}
+
+            {/* Mobile: no outer DnD wrapper so vertical scroll remains smooth/reliable */}
+            {sortedCamps.map((camp, i) => {
+              const nextCamp = sortedCamps[i + 1]
+              const transfer = nextCamp
+                ? transfers?.find(
+                    (t) => t.fromCampId === camp.id && t.toCampId === nextCamp.id,
+                  )
+                : undefined
+
+              const showConnector = !!nextCamp && !!transfer
+
+              return (
+                <Fragment key={camp.id}>
+                  <BaseCampCard
+                    camp={camp}
+                    index={i}
+                    isMobile={true}
+                    totalCount={sortedCamps.length}
+                    isReordering={reorderBaseCamps.isPending}
+                    onMoveUp={() => moveBaseCampByOffset(camp.id, -1)}
+                    onMoveDown={() => moveBaseCampByOffset(camp.id, 1)}
+                  />
+                  {showConnector && (
+                    <TransferCard transfer={transfer} tripId={tripId!} />
+                  )}
+                </Fragment>
+              )
+            })}
+
+            {tripId && baseCamps && baseCamps.length > 0 && (
+              <div className="pt-2">
+                <GpxDropzone />
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <ScrollArea className="flex-1 pb-[env(safe-area-inset-bottom)]">
         <div className="p-3 space-y-1">
           {/* Skeleton */}
@@ -175,11 +257,19 @@ export function SidebarContent({ mode = 'desktop', onClose }: SidebarContentProp
                     )
                   : undefined
 
-                const showConnector = !isMobile && !!nextCamp && !!transfer
+                const showConnector = !!nextCamp && !!transfer
 
                 return (
                   <Fragment key={camp.id}>
-                    <BaseCampCard camp={camp} index={i} />
+                    <BaseCampCard
+                      camp={camp}
+                      index={i}
+                      isMobile={false}
+                      totalCount={sortedCamps.length}
+                      isReordering={reorderBaseCamps.isPending}
+                      onMoveUp={() => moveBaseCampByOffset(camp.id, -1)}
+                      onMoveDown={() => moveBaseCampByOffset(camp.id, 1)}
+                    />
                     {showConnector && (
                       <TransferCard transfer={transfer} tripId={tripId!} />
                     )}
@@ -196,6 +286,7 @@ export function SidebarContent({ mode = 'desktop', onClose }: SidebarContentProp
           )}
         </div>
       </ScrollArea>
+      )}
     </div>
   )
 }

@@ -9,12 +9,13 @@ import type { CyclingRouteResponse } from '@/types/cycling-route'
 interface Props {
   route: CyclingRouteResponse
   color: string
+  fullCardDrag?: boolean
   onShowElevation: () => void
   onDelete: () => void
   isDeleting?: boolean
 }
 
-export function RouteItem({ route, color, onShowElevation, onDelete, isDeleting = false }: Props) {
+export function RouteItem({ route, color, fullCardDrag = false, onShowElevation, onDelete, isDeleting = false }: Props) {
   const selectedRouteId = useAppStore((s) => s.selectedRouteId)
   const selectRoute = useAppStore((s) => s.selectRoute)
   const isSelected = selectedRouteId === route.id
@@ -31,8 +32,12 @@ export function RouteItem({ route, color, onShowElevation, onDelete, isDeleting 
   return (
     <div ref={setNodeRef} style={style} className="min-w-0 overflow-hidden">
       <button
-        className={`w-full min-w-0 overflow-hidden text-left p-2 rounded-lg text-xs transition-all ${
-          isSelected ? 'bg-accent shadow-sm' : 'hover:bg-muted/50'
+        {...(fullCardDrag ? attributes : {})}
+        {...(fullCardDrag ? listeners : {})}
+        className={`w-full min-w-0 overflow-hidden text-left p-2 rounded-lg text-xs transition-all border ${
+          isSelected
+            ? 'bg-accent border-accent-foreground/15 shadow-sm'
+            : 'border-border/70 hover:bg-muted/50 hover:border-border'
         }`}
         onClick={(e) => {
           e.stopPropagation()
@@ -43,8 +48,8 @@ export function RouteItem({ route, color, onShowElevation, onDelete, isDeleting 
         <div className="flex items-start gap-1.5 min-w-0">
           {/* Drag handle */}
           <span
-            {...attributes}
-            {...listeners}
+            {...(!fullCardDrag ? attributes : {})}
+            {...(!fullCardDrag ? listeners : {})}
             className="cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground shrink-0 touch-none p-1 -m-1"
             onClick={(e) => e.stopPropagation()}
           >

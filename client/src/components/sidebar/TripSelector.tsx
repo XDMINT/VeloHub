@@ -195,13 +195,33 @@ export function TripSelector() {
             {(!trips || trips.length === 0) && (
               <p className="px-3 py-2 text-sm text-muted-foreground">Keine Trips vorhanden</p>
             )}
+
+            {tripId && (
+              <>
+                <div className="my-1 border-t" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full justify-start text-left text-sm h-9 px-3"
+                  onClick={() => {
+                    setListOpen(false)
+                    setOpen(true)
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-2" />
+                  Trip erstellen
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
 
-      <Button variant="outline" size="icon" onClick={() => setOpen(true)} className="shrink-0">
-        <Plus className="h-4 w-4" />
-      </Button>
+      {!tripId && (
+        <Button variant="outline" size="icon" onClick={() => setOpen(true)} className="shrink-0">
+          <Plus className="h-4 w-4" />
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

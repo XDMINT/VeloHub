@@ -36,10 +36,12 @@ export function useCreateBaseCamp(tripId: string) {
   return useMutation({
     mutationFn: (data: BaseCampCreateRequest) =>
       basecampsApi.create(tripId, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
-      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: basecampKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: tripKeys.stats(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+      ])
     },
   })
 }
@@ -49,10 +51,12 @@ export function useUpdateBaseCamp(tripId: string) {
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: BaseCampUpdateRequest }) =>
       basecampsApi.update(tripId, id, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
-      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: basecampKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: tripKeys.stats(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+      ])
     },
   })
 }
@@ -61,7 +65,7 @@ export function useDeleteBaseCamp(tripId: string) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => basecampsApi.delete(tripId, id),
-    onSuccess: (_, deletedId) => {
+    onSuccess: async (_, deletedId) => {
       // Alle Sub-Queries des gelöschten Camps sofort aus dem Cache entfernen
       // (Routen, Stats, Details) → RouteLayerForCamp gibt null zurück
       // und MapLibre räumt Source+Layer ab bevor das Component unmountet.
@@ -69,10 +73,12 @@ export function useDeleteBaseCamp(tripId: string) {
         queryKey: basecampKeys.detail(tripId, deletedId),
         exact: false,
       })
-      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: transferKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
-      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: basecampKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: transferKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: tripKeys.stats(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+      ])
     },
   })
 }
@@ -82,9 +88,11 @@ export function useAddRestDay(tripId: string) {
   return useMutation({
     mutationFn: ({ baseCampId, date }: { baseCampId: string; date: string }) =>
       basecampsApi.addRestDay(tripId, baseCampId, date),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: basecampKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+      ])
     },
   })
 }
@@ -94,9 +102,11 @@ export function useRemoveRestDay(tripId: string) {
   return useMutation({
     mutationFn: ({ baseCampId, date }: { baseCampId: string; date: string }) =>
       basecampsApi.removeRestDay(tripId, baseCampId, date),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: basecampKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+      ])
     },
   })
 }
@@ -111,9 +121,11 @@ export function useReorderRestDays(tripId: string) {
       baseCampId: string
       items: { date: string; orderIndex: number }[]
     }) => basecampsApi.reorderRestDays(tripId, baseCampId, items),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: basecampKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+      ])
     },
   })
 }
@@ -146,10 +158,12 @@ export function useReorderBaseCamps(tripId: string) {
         qc.setQueryData(basecampKeys.list(tripId), ctx.previous)
       }
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: basecampKeys.list(tripId) })
-      qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
-      qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
+    onSuccess: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: basecampKeys.list(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+        qc.invalidateQueries({ queryKey: tripKeys.stats(tripId), refetchType: 'all' }),
+      ])
     },
   })
 }

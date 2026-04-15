@@ -37,10 +37,12 @@ function invalidateAll(
   tripId: string,
   baseCampId: string
 ) {
-  qc.invalidateQueries({ queryKey: routeKeys.list(tripId, baseCampId) })
-  qc.invalidateQueries({ queryKey: basecampKeys.stats(tripId, baseCampId) })
-  qc.invalidateQueries({ queryKey: tripKeys.stats(tripId) })
-  qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId) })
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: routeKeys.list(tripId, baseCampId), refetchType: 'all' }),
+    qc.invalidateQueries({ queryKey: basecampKeys.stats(tripId, baseCampId), refetchType: 'all' }),
+    qc.invalidateQueries({ queryKey: tripKeys.stats(tripId), refetchType: 'all' }),
+    qc.invalidateQueries({ queryKey: itineraryKeys.detail(tripId), refetchType: 'all' }),
+  ])
 }
 
 export function useCreateRoute(tripId: string, baseCampId: string) {
@@ -48,7 +50,9 @@ export function useCreateRoute(tripId: string, baseCampId: string) {
   return useMutation({
     mutationFn: (data: CyclingRouteCreateRequest) =>
       cyclingRoutesApi.create(tripId, baseCampId, data),
-    onSuccess: () => invalidateAll(qc, tripId, baseCampId),
+    onSuccess: async () => {
+      await invalidateAll(qc, tripId, baseCampId)
+    },
   })
 }
 
@@ -64,7 +68,9 @@ export function useImportGpx(tripId: string, baseCampId: string) {
       name?: string
       scheduledDate?: string
     }) => cyclingRoutesApi.importGpx(tripId, baseCampId, file, name, scheduledDate),
-    onSuccess: () => invalidateAll(qc, tripId, baseCampId),
+    onSuccess: async () => {
+      await invalidateAll(qc, tripId, baseCampId)
+    },
   })
 }
 
@@ -78,7 +84,9 @@ export function useUpdateRoute(tripId: string, baseCampId: string) {
       routeId: string
       data: CyclingRouteUpdateRequest
     }) => cyclingRoutesApi.update(tripId, baseCampId, routeId, data),
-    onSuccess: () => invalidateAll(qc, tripId, baseCampId),
+    onSuccess: async () => {
+      await invalidateAll(qc, tripId, baseCampId)
+    },
   })
 }
 
@@ -87,7 +95,9 @@ export function useDeleteRoute(tripId: string, baseCampId: string) {
   return useMutation({
     mutationFn: (routeId: string) =>
       cyclingRoutesApi.delete(tripId, baseCampId, routeId),
-    onSuccess: () => invalidateAll(qc, tripId, baseCampId),
+    onSuccess: async () => {
+      await invalidateAll(qc, tripId, baseCampId)
+    },
   })
 }
 
@@ -96,7 +106,9 @@ export function useReorderRoutes(tripId: string, baseCampId: string) {
   return useMutation({
     mutationFn: (items: { id: string; orderIndex: number }[]) =>
       cyclingRoutesApi.reorder(tripId, baseCampId, items),
-    onSuccess: () => invalidateAll(qc, tripId, baseCampId),
+    onSuccess: async () => {
+      await invalidateAll(qc, tripId, baseCampId)
+    },
   })
 }
 

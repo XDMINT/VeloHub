@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronUp, X } from 'lucide-react'
 import { useAppStore } from '@/stores/app-store'
 import { useItinerary } from '@/hooks/use-itinerary'
@@ -8,6 +8,8 @@ import { useUIStore } from '@/stores/ui-store'
 import { useTripStats } from '@/hooks/use-trips'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { StatsPanel } from '@/components/panels/StatsPanel'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatDateShort, formatDistance, formatElevation } from '@/lib/format'
 import type { ItineraryEntryType } from '@/types/itinerary'
 
@@ -26,12 +28,22 @@ function dayToneClass(types: ItineraryEntryType[]): string {
   return 'bg-amber-500/20'
 }
 
-export function MobileBottomSheet() {
+interface MobileBottomSheetProps {
+  showCollapsedTrigger?: boolean
+}
+
+export function MobileBottomSheet({ showCollapsedTrigger = true }: MobileBottomSheetProps) {
+  const [viewTab, setViewTab] = useState<'timeline' | 'stats'>('timeline')
   const expanded = useUIStore((s) => s.mobileSheetOpen)
   const setExpanded = useUIStore((s) => s.setMobileSheet)
+  const setBottomPanel = useUIStore((s) => s.setBottomPanel)
   const tripId = useAppStore((s) => s.activeTripId)
   const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
+  const selectedRouteId = useAppStore((s) => s.selectedRouteId)
+  const selectedTransferId = useAppStore((s) => s.selectedTransferId)
   const selectBaseCamp = useAppStore((s) => s.selectBaseCamp)
+  const selectRoute = useAppStore((s) => s.selectRoute)
+  const selectTransfer = useAppStore((s) => s.selectTransfer)
   const flyTo = useMapStore((s) => s.flyTo)
   const { data: itinerary, isLoading, refetch, dataUpdatedAt } = useItinerary(tripId)
   const { data: tripStats } = useTripStats(tripId)
@@ -92,7 +104,7 @@ export function MobileBottomSheet() {
       )}
 
       {/* Collapsed pill */}
-      {!expanded && (
+      {!expanded && showCollapsedTrigger && (
         <button
           className="fixed left-1/2 -translate-x-1/2 z-20 bg-background/95 backdrop-blur border rounded-full px-4 py-2 shadow-lg flex items-center gap-2 bottom-[calc(env(safe-area-inset-bottom)+1rem)]"
           onClick={() => setExpanded(true)}
@@ -129,13 +141,20 @@ export function MobileBottomSheet() {
             </Button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-3 space-y-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+          <Tabs value={viewTab} onValueChange={(v) => setViewTab(v as 'timeline' | 'stats')} className="flex-1 min-h-0 flex flex-col">
+            <TabsList className="mx-3 mt-2 grid grid-cols-2">
+              <TabsTrigger value="timeline">Ablauf</TabsTrigger>
+              <TabsTrigger value="stats">Statistik</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="timeline" className="flex-1 min-h-0 mt-2 overflow-y-auto p-3 space-y-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
             {!itinerary && (
               <p className="text-sm text-muted-foreground py-3">Reiseplan wird geladen…</p>
             )}
 
             {itinerary?.days.map((day) => {
               const tone = dayToneClass(day.entries.map((entry) => entry.type))
+              const camp = baseCamps?.find((c) => c.id === day.baseCampId)
               return (
               <button
                 key={day.date}
@@ -145,7 +164,6 @@ export function MobileBottomSheet() {
                     : 'bg-muted/40 border-transparent active:bg-muted'
                 }`}
                 onClick={() => {
-                  const camp = baseCamps?.find((c) => c.id === day.baseCampId)
                   if (camp) {
                     selectBaseCamp(camp.id)
                     flyTo(camp.location.longitude, camp.location.latitude, 12)
@@ -166,21 +184,49 @@ export function MobileBottomSheet() {
                   </Badge>
                 </div>
 
-                {day.entries.map((entry, i) => (
-                  <div key={i} className="text-xs text-muted-foreground mt-1">
-                    {entryTypeLabel(entry.type)}
-                    {entry.cycling && (
-                      <span className="ml-1">
-                        – {entry.cycling.name} ({formatDistance(entry.cycling.distanceMeters)}, {formatElevation(entry.cycling.elevationGain)})
-                      </span>
-                    )}
-                    {entry.transfer && (
-                      <span className="ml-1">
-                        – {entry.transfer.fromCampName} → {entry.transfer.toCampName}
-                      </span>
-                    )}
-                  </div>
-                ))}
+                {day.entries.map((entry, i) => {
+                  const isRouteSelected = !!entry.cycling && selectedRouteId === entry.cycling.routeId
+                  const isTransferSelected = !!entry.transfer && selectedTransferId === entry.transfer.transferId
+                  const selectable = !!entry.cycling || !!entry.transfer
+
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      disabled={!selectable}
+                      className={`text-xs mt-1 text-left w-full rounded px-1 py-0.5 ${
+                        selectable ? 'text-muted-foreground hover:bg-muted/50' : 'text-muted-foreground'
+                      } ${isRouteSelected || isTransferSelected ? 'bg-accent text-foreground' : ''}`}
+                      onClick={(e) => {
+                        if (!selectable) return
+                        e.stopPropagation()
+                        if (camp) {
+                          selectBaseCamp(camp.id)
+                          flyTo(camp.location.longitude, camp.location.latitude, 12)
+                        }
+                        if (entry.cycling) {
+                          selectRoute(entry.cycling.routeId)
+                          setBottomPanel('elevation')
+                        } else if (entry.transfer) {
+                          selectTransfer(entry.transfer.transferId)
+                        }
+                        setExpanded(false)
+                      }}
+                    >
+                      {entryTypeLabel(entry.type)}
+                      {entry.cycling && (
+                        <span className="ml-1">
+                          – {entry.cycling.name} ({formatDistance(entry.cycling.distanceMeters)}, {formatElevation(entry.cycling.elevationGain)})
+                        </span>
+                      )}
+                      {entry.transfer && (
+                        <span className="ml-1">
+                          – {entry.transfer.fromCampName} → {entry.transfer.toCampName}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
 
                 {day.entries.length === 0 && (
                   <p className="text-xs text-muted-foreground mt-1">☀️ Ruhetag</p>
@@ -201,7 +247,12 @@ export function MobileBottomSheet() {
                 <Badge variant="outline" className="text-[10px]">{counts.restDays} Ruhetage</Badge>
               </div>
             )}
-          </div>
+            </TabsContent>
+
+            <TabsContent value="stats" className="flex-1 min-h-0 mt-2 overflow-y-auto px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+              <StatsPanel />
+            </TabsContent>
+          </Tabs>
         </div>
       )}
     </>

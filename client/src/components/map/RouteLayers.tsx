@@ -13,18 +13,15 @@ interface Props {
 function RouteLayerForCamp({
   tripId,
   baseCamp,
-  campIndex,
 }: {
   tripId: string
   baseCamp: BaseCampResponse
-  campIndex: number
 }) {
   const { data: routes } = useCyclingRoutes(tripId, baseCamp.id)
   const selectedRouteId = useAppStore((s) => s.selectedRouteId)
 
   if (!routes || routes.length === 0) return null
 
-  const color = getRouteColor(campIndex)
   const geojson: FeatureCollection<LineString> = {
     type: 'FeatureCollection',
     features: routes.map((r) =>
@@ -32,6 +29,7 @@ function RouteLayerForCamp({
         id: r.id,
         name: r.name,
         selected: r.id === selectedRouteId,
+        routeColor: getRouteColor(r.orderIndex),
       })
     ),
   }
@@ -47,7 +45,7 @@ function RouteLayerForCamp({
         id={`routes-bg-${baseCamp.id}`}
         type="line"
         paint={{
-          'line-color': color,
+          'line-color': ['get', 'routeColor'],
           'line-width': 6,
           'line-opacity': 0.15,
         }}
@@ -57,7 +55,7 @@ function RouteLayerForCamp({
         id={`routes-line-${baseCamp.id}`}
         type="line"
         paint={{
-          'line-color': color,
+          'line-color': ['get', 'routeColor'],
           'line-width': [
             'case',
             ['==', ['get', 'selected'], true],
@@ -83,12 +81,11 @@ function RouteLayerForCamp({
 export function RouteLayers({ tripId, baseCamps }: Props) {
   return (
     <>
-      {baseCamps.map((camp, i) => (
+      {baseCamps.map((camp) => (
         <RouteLayerForCamp
           key={camp.id}
           tripId={tripId}
           baseCamp={camp}
-          campIndex={i}
         />
       ))}
     </>

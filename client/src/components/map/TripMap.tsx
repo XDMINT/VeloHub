@@ -26,6 +26,8 @@ export function TripMap() {
   const setViewState = useMapStore((s) => s.setViewState)
   const setCreateCampAtLocation = useUIStore((s) => s.setCreateCampAtLocation)
   const setBottomPanel = useUIStore((s) => s.setBottomPanel)
+  const mobilePlannerOpen = useUIStore((s) => s.mobilePlannerOpen)
+  const mobileSheetOpen = useUIStore((s) => s.mobileSheetOpen)
   const tripId = useAppStore((s) => s.activeTripId)
   const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
   const selectRoute = useAppStore((s) => s.selectRoute)
@@ -72,6 +74,9 @@ export function TripMap() {
     [selectRoute, selectTransfer, setBottomPanel]
   )
 
+  // When a mobile sheet is open, lock map gestures so touch scroll stays in the sheet.
+  const lockMapGestures = mobilePlannerOpen || mobileSheetOpen
+
   return (
     <Map
       ref={mapRef}
@@ -80,9 +85,23 @@ export function TripMap() {
       onClick={onClick}
       onDblClick={onDblClick}
       doubleClickZoom={false}
+      dragPan={!lockMapGestures}
+      scrollZoom={!lockMapGestures}
+      touchZoomRotate={!lockMapGestures}
+      dragRotate={!lockMapGestures}
+      keyboard={!lockMapGestures}
+      boxZoom={!lockMapGestures}
       interactiveLayerIds={interactiveLayerIds}
       mapStyle={MAP_STYLE}
-      style={{ width: '100%', height: '100%', position: 'absolute', top: 0, left: 0 }}
+      style={{
+        width: '100%',
+        height: '100%',
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        // Hard lock: when a mobile sheet is open, map must not steal touch events.
+        pointerEvents: lockMapGestures ? 'none' : 'auto',
+      }}
       attributionControl={false}
       cursor="auto"
     >
