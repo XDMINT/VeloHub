@@ -13,12 +13,16 @@ interface Props {
 
 export function BaseCampMarkers({ baseCamps }: Props) {
   const [popupId, setPopupId] = useState<string | null>(null)
+  const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
   const selectBaseCamp = useAppStore((s) => s.selectBaseCamp)
   const flyTo = useMapStore((s) => s.flyTo)
 
   return (
     <>
       {baseCamps.map((camp, i) => (
+        (() => {
+          const isSelected = selectedBaseCampId === camp.id
+          return (
         <Marker
           key={camp.id}
           longitude={camp.location.longitude}
@@ -32,11 +36,11 @@ export function BaseCampMarkers({ baseCamps }: Props) {
           }}
         >
           <div className="flex flex-col items-center cursor-pointer group">
-            <span className="text-xs font-bold bg-background/90 backdrop-blur px-1.5 py-0.5 rounded shadow mb-0.5 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+            <span className={`text-xs font-bold bg-background/90 backdrop-blur px-1.5 py-0.5 rounded shadow mb-0.5 transition-opacity whitespace-nowrap ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
               {camp.name}
             </span>
             <MapPin
-              className="w-7 h-7 drop-shadow-md transition-transform group-hover:scale-110"
+              className={`drop-shadow-md transition-transform ${isSelected ? 'w-9 h-9 scale-110' : 'w-7 h-7 group-hover:scale-110'}`}
               style={{ color: getRouteColor(i) }}
               fill={getRouteColor(i)}
               strokeWidth={1.5}
@@ -44,6 +48,8 @@ export function BaseCampMarkers({ baseCamps }: Props) {
             />
           </div>
         </Marker>
+          )
+        })()
       ))}
 
       {popupId && (() => {

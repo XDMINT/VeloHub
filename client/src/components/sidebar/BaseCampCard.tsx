@@ -1,6 +1,7 @@
 import {
   MapPin,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   Trash2,
   Mountain,
@@ -56,9 +57,22 @@ type SortableItem =
 interface Props {
   camp: BaseCampResponse
   index: number
+  isMobile: boolean
+  totalCount: number
+  isReordering?: boolean
+  onMoveUp?: () => void
+  onMoveDown?: () => void
 }
 
-export function BaseCampCard({ camp, index }: Props) {
+export function BaseCampCard({
+  camp,
+  index,
+  isMobile,
+  totalCount,
+  isReordering = false,
+  onMoveUp,
+  onMoveDown,
+}: Props) {
   const [expanded, setExpanded] = useState(false)
   const [addingRestDay, setAddingRestDay] = useState(false)
   const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
@@ -78,6 +92,18 @@ export function BaseCampCard({ camp, index }: Props) {
   const reorderRestDays = useReorderRestDays(tripId!)
   const addRestDay = useAddRestDay(tripId!)
   const removeRestDay = useRemoveRestDay(tripId!)
+  const isPlanMutationPending =
+    reorderRoutes.isPending ||
+    reorderRestDays.isPending ||
+    addRestDay.isPending ||
+    removeRestDay.isPending ||
+    deleteRoute.isPending
+  const hasPlanMutationError =
+    reorderRoutes.isError ||
+    reorderRestDays.isError ||
+    addRestDay.isError ||
+    removeRestDay.isError ||
+    deleteRoute.isError
 
   // ── Outer sortable: BaseCamp-Reihenfolge (Context in Sidebar) ─────────────
   const {
@@ -87,7 +113,7 @@ export function BaseCampCard({ camp, index }: Props) {
     transform: campTransform,
     transition: campTransition,
     isDragging: isCampDragging,
-  } = useSortable({ id: camp.id })
+  } = useSortable({ id: camp.id, disabled: isMobile })
 
   const campStyle = {
     transform: CSS.Transform.toString(campTransform),
@@ -98,7 +124,7 @@ export function BaseCampCard({ camp, index }: Props) {
   // ── Inner DnD: Routen + Ruhetage gemeinsam ────────────────────────────────
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 320, tolerance: 12 } }),
   )
 
   const combined: SortableItem[] = [
@@ -166,7 +192,9 @@ export function BaseCampCard({ camp, index }: Props) {
     <div ref={setCampRef} style={campStyle} className="min-w-0 overflow-hidden">
       <Card
         className={`transition-all cursor-pointer overflow-hidden ${
-          isSelected ? 'ring-2 shadow-md' : 'hover:shadow-sm'
+          isSelected
+            ? 'ring-2 ring-primary/50 border-primary/35 bg-primary/[0.04] shadow-lg'
+            : 'hover:shadow-sm'
         }`}
         style={{ borderLeftColor: color, borderLeftWidth: 4 }}
         onClick={handleClick}
@@ -175,14 +203,47 @@ export function BaseCampCard({ camp, index }: Props) {
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-2 min-w-0 flex-1">
               {/* Drag-Handle für BaseCamp-Reihenfolge */}
-              <span
-                {...campAttributes}
-                {...campListeners}
-                className="cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground shrink-0 touch-none p-1 -m-1"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <GripVertical className="h-4 w-4" />
-              </span>
+              {!isMobile ? (
+                <span
+                  {...campAttributes}
+                  {...campListeners}
+                  className="cursor-grab active:cursor-grabbing text-muted-foreground/30 hover:text-muted-foreground shrink-0 touch-none p-1 -m-1"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <GripVertical className="h-4 w-4" />
+                </span>
+              ) : (
+                <div className="flex flex-col shrink-0">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-5 w-5"
+                    disabled={index === 0 || isReordering}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onMoveUp?.()
+                    }}
+                    title="BaseCamp nach oben"
+                  >
+                    <ChevronUp className="h-3 w-3" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-5 w-5 -mt-0.5"
+                    disabled={index >= totalCount - 1 || isReordering}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onMoveDown?.()
+                    }}
+                    title="BaseCamp nach unten"
+                  >
+                    <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </div>
+              )}
               <MapPin className="h-4 w-4 shrink-0" style={{ color }} />
               <CardTitle className="text-sm truncate">{camp.name}</CardTitle>
             </div>
@@ -266,6 +327,15 @@ export function BaseCampCard({ camp, index }: Props) {
 
             {expanded && (
               <div className="mt-2 space-y-0.5" onClick={(e) => e.stopPropagation()}>
+                {(isPlanMutationPending || hasPlanMutationError) && (
+                  <p
+                    className={`text-[11px] mb-1 ${hasPlanMutationError ? 'text-destructive' : 'text-muted-foreground'}`}
+                    aria-live="polite"
+                  >
+                    {hasPlanMutationError ? 'Aenderung konnte nicht gespeichert werden.' : 'Aenderungen werden gespeichert...'}
+                  </p>
+                )}
+
                 {/* ── Gemeinsame sortierbare Liste ── */}
                 <DndContext
                   sensors={sensors}
@@ -281,7 +351,8 @@ export function BaseCampCard({ camp, index }: Props) {
                         <RouteItem
                           key={item.id}
                           route={item.routeData}
-                          color={color}
+                          color={getRouteColor(item.routeData.orderIndex)}
+                          fullCardDrag={isMobile}
                           onShowElevation={() => setBottomPanel('elevation')}
                           onDelete={() => {
                             if (confirm(`Tour „${item.routeData.name}“ löschen?`)) {
@@ -295,6 +366,7 @@ export function BaseCampCard({ camp, index }: Props) {
                           key={item.id}
                           date={item.restData.date}
                           dndId={item.id}
+                          fullCardDrag={isMobile}
                           onRemove={() =>
                             removeRestDay.mutate({
                               baseCampId: camp.id,
@@ -325,10 +397,12 @@ export function BaseCampCard({ camp, index }: Props) {
                         className="mt-1 w-full text-xs rounded-md border bg-background px-2 py-1.5 outline-none focus:ring-1 focus:ring-ring"
                         defaultValue=""
                         onChange={(e) => {
+                          if (addRestDay.isPending) return
                           if (!e.target.value) return
                           addRestDay.mutate({ baseCampId: camp.id, date: e.target.value })
                           setAddingRestDay(false)
                         }}
+                        disabled={addRestDay.isPending}
                         onBlur={() => setAddingRestDay(false)}
                       >
                         <option value="" disabled>

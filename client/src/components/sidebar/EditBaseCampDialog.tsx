@@ -343,8 +343,12 @@ export function EditBaseCampDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
+      <DialogContent
+        className="max-w-md w-[calc(100vw-1rem)] sm:w-full rounded-xl h-[85dvh] max-h-[85dvh] p-0 gap-0 overflow-hidden flex flex-col"
+        onTouchMoveCapture={(e) => e.stopPropagation()}
+        onWheelCapture={(e) => e.stopPropagation()}
+      >
+        <DialogHeader className="px-4 pt-4 pb-3 border-b">
           <DialogTitle className="flex items-center gap-2">
             BaseCamp bearbeiten
             <Badge variant="outline" className="text-xs font-normal">
@@ -353,8 +357,12 @@ export function EditBaseCampDialog({
           </DialogTitle>
         </DialogHeader>
 
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'details' | 'hotels')} className="mt-1">
-          <TabsList className="w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as 'details' | 'hotels')}
+          className="flex-1 min-h-0 flex flex-col overflow-hidden pb-4"
+        >
+          <TabsList className="mx-4 mt-3 w-auto">
             <TabsTrigger value="details" className="flex-1">
               Details
             </TabsTrigger>
@@ -370,7 +378,7 @@ export function EditBaseCampDialog({
           </TabsList>
 
           {/* ── Tab: Details ── */}
-          <TabsContent value="details" className="space-y-4 pt-2">
+          <TabsContent value="details" className="mx-4 mt-3 space-y-4 overflow-y-auto pr-1 pb-1">
             <div className="space-y-2">
               <Label htmlFor="edit-name">Name *</Label>
               <Input
@@ -407,7 +415,7 @@ export function EditBaseCampDialog({
           </TabsContent>
 
           {/* ── Tab: Hotels ── */}
-          <TabsContent value="hotels" className="space-y-3 pt-2">
+          <TabsContent value="hotels" className="mx-4 mt-3 flex-1 min-h-0 space-y-3 overflow-y-auto pr-1">
             {/* Liste bestehender Unterkünfte */}
             {accommodations && accommodations.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4">
@@ -416,56 +424,53 @@ export function EditBaseCampDialog({
             )}
 
             {accommodations?.map((acc) => (
-              <div
-                key={acc.id}
-                className="flex items-start justify-between gap-2 p-2.5 rounded-lg border bg-background"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-medium truncate">{acc.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateShort(acc.checkInDate)} – {formatDateShort(acc.checkOutDate)}
-                  </p>
-                  {acc.bookingUrl && (
-                    <a
-                      href={acc.bookingUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-primary flex items-center gap-1 hover:underline"
-                      onClick={(e) => e.stopPropagation()}
+              <div key={acc.id} className="space-y-2">
+                <div className="flex items-start justify-between gap-2 p-2.5 rounded-lg border bg-background">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-medium truncate">{acc.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDateShort(acc.checkInDate)} – {formatDateShort(acc.checkOutDate)}
+                    </p>
+                    {acc.bookingUrl && (
+                      <a
+                        href={acc.bookingUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-primary flex items-center gap-1 hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Buchung öffnen
+                      </a>
+                    )}
+                  </div>
+                  <div className="flex gap-1 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                      onClick={() => startEditingAccommodation(acc)}
+                      title="Hotel bearbeiten"
                     >
-                      <ExternalLink className="h-3 w-3" />
-                      Buchung öffnen
-                    </a>
-                  )}
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                      onClick={() => {
+                        if (confirm(`„${acc.name}" löschen?`)) {
+                          deleteAccommodation.mutate(acc.id)
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex gap-1 shrink-0">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                    onClick={() => startEditingAccommodation(acc)}
-                    title="Hotel bearbeiten"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      if (confirm(`„${acc.name}" löschen?`)) {
-                        deleteAccommodation.mutate(acc.id)
-                      }
-                    }}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-            ))}
 
-            {editingAccommodationId && (
-              <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
+                {editingAccommodationId === acc.id && (
+                  <div className="border rounded-lg p-3 space-y-3 bg-muted/30">
                 <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
                   Hotel bearbeiten
                 </p>
@@ -579,8 +584,10 @@ export function EditBaseCampDialog({
                     Abbrechen
                   </Button>
                 </div>
+                  </div>
+                )}
               </div>
-            )}
+            ))}
 
             {/* Hotel hinzufügen */}
             <AddAccommodationForm tripId={tripId} camp={camp} />

@@ -5,10 +5,12 @@ import { CreateBaseCampDialog } from '@/components/sidebar/CreateBaseCampDialog'
 import { EditBaseCampDialogHost } from '@/components/sidebar/EditBaseCampDialogHost'
 import { MobileBottomSheet } from './MobileBottomSheet'
 import { MobilePlannerSheet } from './MobilePlannerSheet'
+import { useAppStore } from '@/stores/app-store'
 import { useUIStore } from '@/stores/ui-store'
 import { HAS_MAPTILER_KEY } from '@/lib/constants'
-import { Info } from 'lucide-react'
-import { useEffect } from 'react'
+import { Info, CalendarDays, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Button } from '@/components/ui/button'
 
 function MapTilerBanner() {
   if (HAS_MAPTILER_KEY) return null
@@ -30,8 +32,14 @@ function MapTilerBanner() {
 }
 
 export function AppLayout() {
+  const tripId = useAppStore((s) => s.activeTripId)
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUIStore((s) => s.setSidebarOpen)
+  const mobileSheetOpen = useUIStore((s) => s.mobileSheetOpen)
+  const setMobileSheet = useUIStore((s) => s.setMobileSheet)
+  const mobilePlannerOpen = useUIStore((s) => s.mobilePlannerOpen)
+  const setMobilePlannerOpen = useUIStore((s) => s.setMobilePlannerOpen)
+  const [showNoTripHint, setShowNoTripHint] = useState(false)
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(min-width: 768px)')
@@ -44,6 +52,12 @@ export function AppLayout() {
 
     return () => mediaQuery.removeEventListener('change', syncSidebarWithViewport)
   }, [setSidebarOpen])
+
+  useEffect(() => {
+    if (!showNoTripHint) return
+    const timer = window.setTimeout(() => setShowNoTripHint(false), 1800)
+    return () => window.clearTimeout(timer)
+  }, [showNoTripHint])
 
   return (
     <div className="h-screen w-screen flex overflow-hidden bg-background">
@@ -72,11 +86,55 @@ export function AppLayout() {
         <BottomPanel />
       </div>
 
-      {/* Mobile Bottom Sheet (Itinerary) */}
+      {/* Mobile Bottom Sheet (Reiseplan) */}
       <div className="md:hidden z-30">
-        <MobileBottomSheet />
+        <MobileBottomSheet showCollapsedTrigger={false} />
       </div>
       <MobilePlannerSheet />
+
+      {/* Mobile Bottom Actions */}
+      {!mobileSheetOpen && !mobilePlannerOpen && (
+        <>
+          {showNoTripHint && (
+            <div className="md:hidden fixed left-1/2 -translate-x-1/2 z-40 bottom-[calc(env(safe-area-inset-bottom)+4.1rem)] pointer-events-none">
+              <div className="bg-background/95 backdrop-blur border rounded-full px-2.5 py-1 text-[11px] leading-none text-muted-foreground shadow whitespace-nowrap">
+                Bitte zuerst einen Trip im Planungstool auswählen.
+              </div>
+            </div>
+          )}
+
+          <div className="md:hidden fixed left-1/2 -translate-x-1/2 z-30 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)]">
+          <div className="bg-background/95 backdrop-blur border rounded-full shadow-lg p-1 flex items-center gap-1">
+            <Button
+              variant="ghost"
+              className="h-9 rounded-full px-3 text-sm"
+              onClick={() => {
+                setMobilePlannerOpen(true)
+                setMobileSheet(false)
+              }}
+            >
+              <SlidersHorizontal className="h-4 w-4 mr-1.5" />
+              Planung
+            </Button>
+            <Button
+              variant="ghost"
+              className="h-9 rounded-full px-3 text-sm"
+              onClick={() => {
+                if (!tripId) {
+                  setShowNoTripHint(true)
+                  return
+                }
+                setMobileSheet(true)
+                setMobilePlannerOpen(false)
+              }}
+            >
+              <CalendarDays className="h-4 w-4 mr-1.5" />
+              Reiseplan
+            </Button>
+          </div>
+          </div>
+        </>
+      )}
 
       {/* Dialogs */}
       <CreateBaseCampDialog />

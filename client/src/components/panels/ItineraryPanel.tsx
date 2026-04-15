@@ -1,5 +1,6 @@
 import { useAppStore } from '@/stores/app-store'
 import { useMapStore } from '@/stores/map-store'
+import { useUIStore } from '@/stores/ui-store'
 import { useItinerary } from '@/hooks/use-itinerary'
 import { useBaseCamps } from '@/hooks/use-basecamps'
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +25,12 @@ function dayToneClass(types: ItineraryEntryType[]): string {
 export function ItineraryPanel() {
   const tripId = useAppStore((s) => s.activeTripId)
   const selectedBaseCampId = useAppStore((s) => s.selectedBaseCampId)
+  const selectedRouteId = useAppStore((s) => s.selectedRouteId)
+  const selectedTransferId = useAppStore((s) => s.selectedTransferId)
   const selectBaseCamp = useAppStore((s) => s.selectBaseCamp)
+  const selectRoute = useAppStore((s) => s.selectRoute)
+  const selectTransfer = useAppStore((s) => s.selectTransfer)
+  const setBottomPanel = useUIStore((s) => s.setBottomPanel)
   const flyTo = useMapStore((s) => s.flyTo)
 
   const { data: itinerary, isLoading } = useItinerary(tripId)
@@ -62,6 +68,7 @@ export function ItineraryPanel() {
         (() => {
           const types = day.entries.map((entry) => entry.type)
           const tone = dayToneClass(types)
+          const camp = baseCamps?.find((c) => c.id === day.baseCampId)
           return (
         <button
           key={day.date}
@@ -71,7 +78,6 @@ export function ItineraryPanel() {
               : 'bg-muted/30 border-transparent hover:bg-muted/50'
           }`}
           onClick={() => {
-            const camp = baseCamps?.find((c) => c.id === day.baseCampId)
             if (!camp) return
             selectBaseCamp(camp.id)
             flyTo(camp.location.longitude, camp.location.latitude, 12)
@@ -91,7 +97,32 @@ export function ItineraryPanel() {
           </div>
 
           {day.entries.map((entry, i) => (
-            <div key={i} className="text-xs text-muted-foreground mt-1">
+            <button
+              key={i}
+              type="button"
+              disabled={!entry.cycling && !entry.transfer}
+              className={`text-xs mt-1 text-left w-full rounded px-1 py-0.5 ${
+                entry.cycling || entry.transfer ? 'text-muted-foreground hover:bg-muted/50' : 'text-muted-foreground'
+              } ${
+                (entry.cycling && selectedRouteId === entry.cycling.routeId) ||
+                (entry.transfer && selectedTransferId === entry.transfer.transferId)
+                  ? 'bg-accent text-foreground'
+                  : ''
+              }`}
+              onClick={(e) => {
+                if (!entry.cycling && !entry.transfer) return
+                e.stopPropagation()
+                if (camp) {
+                  selectBaseCamp(camp.id)
+                  flyTo(camp.location.longitude, camp.location.latitude, 12)
+                }
+                if (entry.cycling) {
+                  selectRoute(entry.cycling.routeId)
+                  setBottomPanel('elevation')
+                }
+                if (entry.transfer) selectTransfer(entry.transfer.transferId)
+              }}
+            >
               {entryTypeLabel(entry.type)}
               {entry.cycling && (
                 <span className="ml-1">
@@ -103,7 +134,7 @@ export function ItineraryPanel() {
                   - {entry.transfer.fromCampName} {'->'} {entry.transfer.toCampName}
                 </span>
               )}
-            </div>
+            </button>
           ))}
         </button>
           )
