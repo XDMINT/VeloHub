@@ -45,5 +45,5 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             cd ~/app
-            docker-compose pull app
-            docker-compose up -d app
+            docker compose pull app
+            docker compose up -d app
