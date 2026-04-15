@@ -16,7 +16,7 @@ class AccommodationController(
     private val accommodationService: AccommodationService
 ) {
 
-    /** Alle Unterkünfte des BaseCamps, sortiert nach Check-in Datum */
+    /** Alle Unterkünfte des BaseCamps, sortiert nach Check in Datum */
     @GetMapping
     fun getAllByBaseCamp(
         @PathVariable tripId: UUID,
