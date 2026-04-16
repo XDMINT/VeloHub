@@ -8,9 +8,24 @@ import { MobilePlannerSheet } from './MobilePlannerSheet'
 import { useAppStore } from '@/stores/app-store'
 import { useUIStore } from '@/stores/ui-store'
 import { HAS_MAPTILER_KEY } from '@/lib/constants'
-import { Info, CalendarDays, SlidersHorizontal } from 'lucide-react'
+import { Info, CalendarDays, SlidersHorizontal, Bike } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+
+function TopPillHeader() {
+  return (
+    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+      <div className="flex items-center gap-2 rounded-full border bg-background/95 backdrop-blur px-3 py-1.5 shadow-sm">
+        <Bike className="h-4 w-4 text-primary" />
+        <span className="text-sm font-semibold tracking-tight">Velo Hub</span>
+        <span className="text-muted-foreground/50">·</span>
+        <a href="/impressum/" className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline">
+          Impressum
+        </a>
+      </div>
+    </div>
+  )
+}
 
 function MapTilerBanner() {
   if (HAS_MAPTILER_KEY) return null
@@ -77,6 +92,7 @@ export function AppLayout() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
         {/* map-wrap: flex-1 mit min-h-0 damit % Höhen im Kind funktionieren */}
         <div className="flex-1 relative min-h-0 overflow-hidden">
+          <TopPillHeader />
           {/* absolute inset-0: zuverlässigste Methode für MapLibre in Flexbox */}
           <div className="absolute inset-0">
             <TripMap />
