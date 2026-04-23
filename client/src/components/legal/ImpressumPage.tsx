@@ -10,7 +10,17 @@ export function ImpressumPage() {
           <Bike className="h-4 w-4 text-primary" />
           <span className="text-sm font-semibold tracking-tight">Velo Hub</span>
           <span className="text-muted-foreground/50">·</span>
-          <span className="text-xs text-muted-foreground">Impressum</span>
+          <a href="/legal/ueber-uns" className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline">
+            Über uns
+          </a>
+          <span className="text-muted-foreground/50">·</span>
+          <a
+            href="/legal/impressum"
+            className="text-xs text-foreground underline-offset-2 hover:underline"
+            aria-current="page"
+          >
+            Impressum
+          </a>
         </div>
       </div>
 
@@ -27,13 +37,13 @@ export function ImpressumPage() {
         <Card>
           <CardHeader>
             <CardTitle>Impressum</CardTitle>
-            <p className="text-sm text-muted-foreground">Angaben gemaess Paragraph 5 TMG.</p>
+            <p className="text-sm text-muted-foreground">Angaben gemäss Paragraph 5 TMG.</p>
           </CardHeader>
           <CardContent className="space-y-4 text-sm leading-relaxed">
             <section>
               <h2 className="font-semibold">Diensteanbieter</h2>
               <p>
-                Tim Titus Guenter
+                Tim Titus Günther
                 <br />
                 Oberstruth 40
                 <br />
@@ -50,31 +60,31 @@ export function ImpressumPage() {
 
             <section>
               <h2 className="font-semibold">Umsatzsteuer-ID</h2>
-              <p>[Falls vorhanden: Umsatzsteuer-Identifikationsnummer gemaess Paragraph 27 a UStG]</p>
+
             </section>
 
             <section>
-              <h2 className="font-semibold">Verantwortlich fuer Inhalte</h2>
+              <h2 className="font-semibold">Verantwortlich für Inhalte</h2>
               <p>
-                Tim Titus Guenter
+                Tim Titus Günther
                 <br />
                 Anschrift wie oben
               </p>
             </section>
 
             <section>
-              <h2 className="font-semibold">Haftung fuer Inhalte</h2>
+              <h2 className="font-semibold">Haftung für Inhalte</h2>
               <p>
-                Die Inhalte dieser Website wurden mit groesster Sorgfalt erstellt. Fuer die Richtigkeit,
-                Vollstaendigkeit und Aktualitaet der Inhalte wird jedoch keine Gewaehr uebernommen.
+                Die Inhalte dieser Website wurden mit grösster Sorgfalt erstellt. Für die Richtigkeit,
+                Vollständigkeit und Aktualität der Inhalte wird jedoch keine Gewähr übernommen.
               </p>
             </section>
 
             <section>
               <h2 className="font-semibold">Haftung fuer Links</h2>
               <p>
-                Diese Website enthaelt ggf. Links zu externen Websites Dritter. Auf deren Inhalte haben wir
-                keinen Einfluss. Fuer diese fremden Inhalte wird daher keine Gewaehr uebernommen.
+                Diese Website enthält ggf. Links zu externen Websites Dritter. Auf deren Inhalte haben wir
+                keinen Einfluss. Für diese fremden Inhalte wird daher keine Gewähr übernommen.
               </p>
             </section>
 
@@ -82,8 +92,8 @@ export function ImpressumPage() {
               <h2 className="font-semibold">Urheberrecht</h2>
               <p>
                 Die durch den Seitenbetreiber erstellten Inhalte und Werke auf diesen Seiten unterliegen dem
-                deutschen Urheberrecht. Vervielfaeltigung, Bearbeitung und Verwertung ausserhalb der Grenzen des
-                Urheberrechts beduerfen der schriftlichen Zustimmung des jeweiligen Autors bzw. Erstellers.
+                deutschen Urheberrecht. Vervielfältigung, Bearbeitung und Verwertung ausserhalb der Grenzen des
+                Urheberrechts bedürfen der schriftlichen Zustimmung des jeweiligen Autors bzw. Erstellers.
               </p>
             </section>
 
