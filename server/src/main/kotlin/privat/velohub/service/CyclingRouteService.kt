@@ -183,9 +183,8 @@ class CyclingRouteService(
     }
 
     fun delete(routeId: UUID) {
-        if (!cyclingRouteRepository.existsById(routeId)) {
-            throw ResourceNotFoundException("CyclingRoute mit ID $routeId nicht gefunden")
-        }
+        // Idempotent delete: stale clients may still reference already removed routes.
+        if (!cyclingRouteRepository.existsById(routeId)) return
         cyclingRouteRepository.deleteById(routeId)
     }
 

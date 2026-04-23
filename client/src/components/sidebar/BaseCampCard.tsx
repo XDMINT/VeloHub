@@ -247,7 +247,7 @@ export function BaseCampCard({
               <MapPin className="h-4 w-4 shrink-0" style={{ color }} />
               <CardTitle className="text-sm truncate">{camp.name}</CardTitle>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <Badge variant="outline" className="text-[10px] shrink-0">
                 #{index + 1}
               </Badge>
@@ -284,7 +284,7 @@ export function BaseCampCard({
         {/* Stats */}
         {stats && stats.routeCount > 0 && (
           <CardContent className="px-3 pb-2">
-            <div className="flex gap-3 text-xs text-muted-foreground">
+            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <Route className="h-3 w-3" />
                 {stats.routeCount} Touren

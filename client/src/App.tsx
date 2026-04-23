@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { ImpressumPage } from '@/components/legal/ImpressumPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,10 +17,14 @@ const queryClient = new QueryClient({
 })
 
 export default function App() {
+  const path = typeof window !== 'undefined' ? window.location.pathname : '/'
+  const isImpressumRoute =
+    path === '/legal/impressum' || path === '/legal/impressum/'
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AppLayout />
+        {isImpressumRoute ? <ImpressumPage /> : <AppLayout />}
       </TooltipProvider>
     </QueryClientProvider>
   )

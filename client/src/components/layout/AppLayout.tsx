@@ -19,7 +19,7 @@ function TopPillHeader() {
         <Bike className="h-4 w-4 text-primary" />
         <span className="text-sm font-semibold tracking-tight">Velo Hub</span>
         <span className="text-muted-foreground/50">·</span>
-        <a href="/impressum/" className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline">
+        <a href="/legal/impressum" className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline">
           Impressum
         </a>
       </div>

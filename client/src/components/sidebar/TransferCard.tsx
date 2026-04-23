@@ -46,14 +46,14 @@ export function TransferCard({ transfer, tripId }: Props) {
 
       {/* Info-Row – klickbar zum Hervorheben auf der Karte */}
       <div
-        className={`flex-1 flex items-center justify-between rounded-md border px-2.5 py-1.5 cursor-pointer transition-all ${
+        className={`flex-1 min-w-0 flex items-center justify-between rounded-md border px-2.5 py-1.5 cursor-pointer transition-all ${
           isSelected
             ? 'border-blue-400 bg-blue-100/80 dark:bg-blue-900/40 shadow-sm'
             : 'border-blue-200/50 dark:border-blue-800/30 bg-blue-50/60 dark:bg-blue-950/20 hover:border-blue-300 hover:bg-blue-100/50'
         }`}
         onClick={() => selectTransfer(isSelected ? null : transfer.id)}
       >
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="min-w-0 flex items-center gap-1.5 text-xs text-muted-foreground overflow-hidden whitespace-nowrap text-ellipsis">
           <span className={isSelected ? 'text-foreground font-medium' : ''}>
             {formatDistanceKm(transfer.distanceKm)}
           </span>

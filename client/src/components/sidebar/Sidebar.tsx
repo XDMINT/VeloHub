@@ -98,7 +98,7 @@ export function SidebarContent({ mode = 'desktop', onClose }: SidebarContentProp
   }
 
   return (
-    <div className={isMobile ? 'bg-background flex flex-col h-full min-h-0 overflow-hidden' : 'w-[92vw] max-w-80 md:w-80 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none overflow-x-hidden pt-[env(safe-area-inset-top)]'}>
+    <div className={isMobile ? 'bg-background flex flex-col h-full min-h-0 overflow-hidden' : 'w-[21rem] lg:w-[23rem] xl:w-96 border-r bg-background flex flex-col h-full shadow-xl md:shadow-none overflow-x-hidden pt-[env(safe-area-inset-top)]'}>
       {/* Header */}
       <div className="p-3 border-b flex items-center justify-between">
         <TripSelector />
