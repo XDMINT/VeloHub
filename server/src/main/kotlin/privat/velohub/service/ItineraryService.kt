@@ -14,6 +14,7 @@ import privat.velohub.repository.BaseCampRepository
 import privat.velohub.repository.CyclingRouteRepository
 import privat.velohub.repository.TransferRepository
 import privat.velohub.repository.TripRepository
+import privat.velohub.security.CurrentUserProvider
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.*
@@ -31,7 +32,8 @@ class ItineraryService(
     private val baseCampRepository: BaseCampRepository,
     private val accommodationRepository: AccommodationRepository,
     private val cyclingRouteRepository: CyclingRouteRepository,
-    private val transferRepository: TransferRepository
+    private val transferRepository: TransferRepository,
+    private val currentUserProvider: CurrentUserProvider
 ) {
 
     /**
@@ -47,16 +49,17 @@ class ItineraryService(
      * 5. Tage ohne geplante Aktivität als REST_DAY markieren
      */
     fun generateItinerary(tripId: UUID): ItineraryResponse {
-        val trip = tripRepository.findById(tripId)
-            .orElseThrow { ResourceNotFoundException("Trip mit ID $tripId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val trip = tripRepository.findByIdAndOwnerId(tripId, ownerId)
+            ?: throw ResourceNotFoundException("Trip mit ID $tripId nicht gefunden")
 
-        val baseCamps = baseCampRepository.findByTripIdOrderByOrderIndexAsc(tripId)
+        val baseCamps = baseCampRepository.findByTripIdAndTripOwnerIdOrderByOrderIndexAsc(tripId, ownerId)
         if (baseCamps.isEmpty()) {
             throw InvalidOperationException("Trip hat keine BaseCamps – Reiseplan kann nicht erstellt werden")
         }
 
         // Transfers indexieren: fromCampId → Transfer
-        val transfers = transferRepository.findByTripIdOrderByFromCampOrderIndexAsc(tripId)
+        val transfers = transferRepository.findByTripIdAndTripOwnerIdOrderByFromCampOrderIndexAsc(tripId, ownerId)
         val transferByFromCamp: Map<UUID, Transfer> = transfers.associateBy { it.fromCamp.id!! }
 
         val startDate = baseCamps.first().arrivalDate
@@ -68,11 +71,13 @@ class ItineraryService(
 
         for ((campIndex, camp) in baseCamps.withIndex()) {
             // Alle Routen dieses BaseCamps, sortiert nach orderIndex
-            val allRoutes = cyclingRouteRepository.findByBaseCampIdOrderByOrderIndexAsc(camp.id!!)
+            val allRoutes = cyclingRouteRepository
+                .findByBaseCampIdAndBaseCampTripOwnerIdOrderByOrderIndexAsc(camp.id!!, ownerId)
             val inferredRouteDates = assignMissingRouteDates(camp, allRoutes)
 
             // Alle Accommodations dieses BaseCamps
-            val allAccommodations = accommodationRepository.findByBaseCampIdOrderByCheckInDateAsc(camp.id!!)
+            val allAccommodations = accommodationRepository
+                .findByBaseCampIdAndBaseCampTripOwnerIdOrderByCheckInDateAsc(camp.id!!, ownerId)
 
             // Transfer zum nächsten Camp (wenn vorhanden)
             val outgoingTransfer = transferByFromCamp[camp.id]
@@ -133,7 +138,7 @@ class ItineraryService(
                     entries.add(
                         ItineraryEntryResponse(
                             type = ItineraryEntryType.TRANSFER_DEPARTURE,
-                            orderIndex = entryOrder++,
+                            orderIndex = entryOrder,
                             cycling = null,
                             transfer = toTransferSummary(outgoingTransfer)
                         )

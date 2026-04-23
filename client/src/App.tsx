@@ -3,6 +3,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ImpressumPage } from '@/components/legal/ImpressumPage'
 import { AboutPage } from '@/components/legal/AboutPage'
+import { AuthBootstrap } from '@/components/auth/AuthBootstrap'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,7 +26,15 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        {isImpressumRoute ? <ImpressumPage /> : isAboutRoute ? <AboutPage /> : <AppLayout />}
+        {isImpressumRoute ? (
+          <ImpressumPage />
+        ) : isAboutRoute ? (
+          <AboutPage />
+        ) : (
+          <AuthBootstrap>
+            <AppLayout />
+          </AuthBootstrap>
+        )}
       </TooltipProvider>
     </QueryClientProvider>
   )

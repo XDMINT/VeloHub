@@ -18,6 +18,7 @@ import privat.velohub.repository.BaseCampRepository
 import privat.velohub.repository.CyclingRouteRepository
 import privat.velohub.repository.TransferRepository
 import privat.velohub.repository.TripRepository
+import privat.velohub.security.CurrentUserProvider
 import java.time.LocalDate
 import java.util.*
 
@@ -27,12 +28,13 @@ class BaseCampService(
     private val baseCampRepository: BaseCampRepository,
     private val tripRepository: TripRepository,
     private val cyclingRouteRepository: CyclingRouteRepository,
-    private val transferRepository: TransferRepository
+    private val transferRepository: TransferRepository,
+    private val currentUserProvider: CurrentUserProvider
 ) {
 
     @Transactional(readOnly = true)
     fun getAllByTripId(tripId: UUID): List<BaseCampResponse> =
-        baseCampRepository.findByTripIdOrderByOrderIndexAsc(tripId)
+        baseCampRepository.findByTripIdAndTripOwnerIdOrderByOrderIndexAsc(tripId, currentUserProvider.getUserIdOrThrow())
             .map(BaseCampMapper::toResponse)
 
     @Transactional(readOnly = true)
@@ -42,12 +44,13 @@ class BaseCampService(
     }
 
     fun create(tripId: UUID, request: BaseCampCreateRequest): BaseCampResponse {
-        val trip = tripRepository.findById(tripId)
-            .orElseThrow { ResourceNotFoundException("Trip mit ID $tripId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val trip = tripRepository.findByIdAndOwnerId(tripId, ownerId)
+            ?: throw ResourceNotFoundException("Trip mit ID $tripId nicht gefunden")
 
         validateDates(request.arrivalDate, request.departureDate)
 
-        val orderIndex = request.orderIndex ?: baseCampRepository.countByTripId(tripId)
+        val orderIndex = request.orderIndex ?: baseCampRepository.findByTripIdAndTripOwnerIdOrderByOrderIndexAsc(tripId, ownerId).size
         val baseCamp = BaseCampMapper.toEntity(request, trip, orderIndex)
         val saved = baseCampRepository.save(baseCamp)
         return BaseCampMapper.toResponse(saved)
@@ -70,7 +73,7 @@ class BaseCampService(
         return BaseCampMapper.toResponse(saved)
     }
 
-    fun addRestDay(baseCampId: UUID, date: java.time.LocalDate): BaseCampResponse {
+    fun addRestDay(baseCampId: UUID, date: LocalDate): BaseCampResponse {
         val baseCamp = findBaseCampOrThrow(baseCampId)
         if (date.isBefore(baseCamp.arrivalDate) || !date.isBefore(baseCamp.departureDate)) {
             throw InvalidOperationException(
@@ -91,7 +94,7 @@ class BaseCampService(
         return BaseCampMapper.toResponse(baseCampRepository.save(baseCamp))
     }
 
-    fun removeRestDay(baseCampId: UUID, date: java.time.LocalDate): BaseCampResponse {
+    fun removeRestDay(baseCampId: UUID, date: LocalDate): BaseCampResponse {
         val baseCamp = findBaseCampOrThrow(baseCampId)
         baseCamp.restDays.removeIf { it.date == date }
         alignPlanDatesToOrder(baseCamp)
@@ -108,15 +111,17 @@ class BaseCampService(
     }
 
     fun reorderBaseCamps(tripId: UUID, items: List<BaseCampReorderItem>) {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
         items.forEach { item ->
-            baseCampRepository.findById(item.id).ifPresent { camp ->
+            baseCampRepository.findByIdAndTripOwnerId(item.id, ownerId)?.let { camp ->
                 if (camp.trip.id == tripId) camp.orderIndex = item.orderIndex
             }
         }
     }
 
     fun delete(baseCampId: UUID) {
-        if (!baseCampRepository.existsById(baseCampId)) {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        if (!baseCampRepository.existsByIdAndTripOwnerId(baseCampId, ownerId)) {
             throw ResourceNotFoundException("BaseCamp mit ID $baseCampId nicht gefunden")
         }
         // Zuerst alle Transfers löschen, die dieses BaseCamp referenzieren
@@ -140,10 +145,13 @@ class BaseCampService(
         )
     }
 
-    private fun findBaseCampOrThrow(id: UUID): BaseCamp =        baseCampRepository.findById(id)
-            .orElseThrow { ResourceNotFoundException("BaseCamp mit ID $id nicht gefunden") }
+    private fun findBaseCampOrThrow(id: UUID): BaseCamp {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        return baseCampRepository.findByIdAndTripOwnerId(id, ownerId)
+            ?: throw ResourceNotFoundException("BaseCamp mit ID $id nicht gefunden")
+    }
 
-    private fun validateDates(arrival: java.time.LocalDate, departure: java.time.LocalDate) {
+    private fun validateDates(arrival: LocalDate, departure: LocalDate) {
         if (!departure.isAfter(arrival)) {
             throw InvalidOperationException("Abreisedatum muss nach dem Ankunftsdatum liegen")
         }

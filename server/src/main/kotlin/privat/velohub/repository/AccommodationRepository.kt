@@ -9,4 +9,10 @@ import java.util.*
 interface AccommodationRepository : JpaRepository<Accommodation, UUID> {
 
     fun findByBaseCampIdOrderByCheckInDateAsc(baseCampId: UUID): List<Accommodation>
+
+    fun findByBaseCampIdAndBaseCampTripOwnerIdOrderByCheckInDateAsc(baseCampId: UUID, ownerId: UUID): List<Accommodation>
+
+    fun findByIdAndBaseCampTripOwnerId(accommodationId: UUID, ownerId: UUID): Accommodation?
+
+    fun existsByIdAndBaseCampTripOwnerId(accommodationId: UUID, ownerId: UUID): Boolean
 }

@@ -51,6 +51,15 @@ export function CreateTransferDialog({ open, onOpenChange, tripId, baseCamps }: 
 
   const canSubmit = fromCampId && toCampId && fromCampId !== toCampId && !createTransfer.isPending
 
+  const backendErrorMessage = (() => {
+    if (!createTransfer.isError) return null
+    const err = createTransfer.error as {
+      response?: { data?: { message?: string } }
+      message?: string
+    }
+    return err.response?.data?.message ?? err.message ?? 'Transfer konnte nicht erstellt werden.'
+  })()
+
   const handleCreate = () => {
     if (!canSubmit) return
     createTransfer.mutate(
@@ -137,15 +146,18 @@ export function CreateTransferDialog({ open, onOpenChange, tripId, baseCamps }: 
                   type="date"
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
+                  min={fromCamp?.arrivalDate}
+                  max={fromCamp?.departureDate}
                 />
+                {fromCamp && (
+                  <p className="text-xs text-muted-foreground">
+                    Gueltiger Zeitraum: {fromCamp.arrivalDate} bis {fromCamp.departureDate}
+                  </p>
+                )}
               </div>
 
               {/* Fehler */}
-              {createTransfer.isError && (
-                <p className="text-sm text-destructive">
-                  Fehler: Route konnte nicht berechnet werden. ORS API-Key prüfen.
-                </p>
-              )}
+              {backendErrorMessage && <p className="text-sm text-destructive">{backendErrorMessage}</p>}
 
               <Button
                 onClick={handleCreate}

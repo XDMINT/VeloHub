@@ -10,6 +10,12 @@ interface BaseCampRepository : JpaRepository<BaseCamp, UUID> {
 
     fun findByTripIdOrderByOrderIndexAsc(tripId: UUID): List<BaseCamp>
 
+    fun findByTripIdAndTripOwnerIdOrderByOrderIndexAsc(tripId: UUID, ownerId: UUID): List<BaseCamp>
+
+    fun findByIdAndTripOwnerId(baseCampId: UUID, ownerId: UUID): BaseCamp?
+
+    fun existsByIdAndTripOwnerId(baseCampId: UUID, ownerId: UUID): Boolean
+
     fun countByTripId(tripId: UUID): Int
 }
 

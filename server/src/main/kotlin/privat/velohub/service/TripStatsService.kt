@@ -8,6 +8,7 @@ import privat.velohub.repository.BaseCampRepository
 import privat.velohub.repository.CyclingRouteRepository
 import privat.velohub.repository.TransferRepository
 import privat.velohub.repository.TripRepository
+import privat.velohub.security.CurrentUserProvider
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.*
@@ -24,7 +25,8 @@ class TripStatsService(
     private val tripRepository: TripRepository,
     private val baseCampRepository: BaseCampRepository,
     private val cyclingRouteRepository: CyclingRouteRepository,
-    private val transferRepository: TransferRepository
+    private val transferRepository: TransferRepository,
+    private val currentUserProvider: CurrentUserProvider
 ) {
 
     private fun stayDays(campArrival: LocalDate, campDeparture: LocalDate): List<LocalDate> {
@@ -78,12 +80,13 @@ class TripStatsService(
      * 4. Übrig bleiben Rest Days
      */
     fun getStats(tripId: UUID): TripStatsResponse {
-        val trip = tripRepository.findById(tripId)
-            .orElseThrow { ResourceNotFoundException("Trip mit ID $tripId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val trip = tripRepository.findByIdAndOwnerId(tripId, ownerId)
+            ?: throw ResourceNotFoundException("Trip mit ID $tripId nicht gefunden")
 
-        val baseCamps = baseCampRepository.findByTripIdOrderByOrderIndexAsc(tripId)
-        val allRoutes = cyclingRouteRepository.findByBaseCampTripId(tripId)
-        val allTransfers = transferRepository.findByTripId(tripId)
+        val baseCamps = baseCampRepository.findByTripIdAndTripOwnerIdOrderByOrderIndexAsc(tripId, ownerId)
+        val allRoutes = cyclingRouteRepository.findByBaseCampTripIdAndBaseCampTripOwnerId(tripId, ownerId)
+        val allTransfers = transferRepository.findByTripIdAndTripOwnerId(tripId, ownerId)
 
         // --- Zeitraum ---
         val startDate = baseCamps.minOfOrNull { it.arrivalDate }

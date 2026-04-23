@@ -11,6 +11,8 @@ import { HAS_MAPTILER_KEY } from '@/lib/constants'
 import { Info, CalendarDays, SlidersHorizontal, Bike } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { AccountMenu } from '@/components/auth/AccountMenu'
+import { AppToast } from '@/components/ui/AppToast'
 
 function TopPillHeader() {
   return (
@@ -26,6 +28,8 @@ function TopPillHeader() {
         <a href="/legal/impressum" className="text-xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline">
           Impressum
         </a>
+        <span className="text-muted-foreground/50">·</span>
+        <AccountMenu />
       </div>
     </div>
   )
@@ -159,6 +163,7 @@ export function AppLayout() {
       {/* Dialogs */}
       <CreateBaseCampDialog />
       <EditBaseCampDialogHost />
+      <AppToast />
     </div>
   )
 }

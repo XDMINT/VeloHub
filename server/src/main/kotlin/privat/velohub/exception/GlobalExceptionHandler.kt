@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.server.ResponseStatusException
 import java.time.Instant
 
 data class ErrorResponse(
@@ -56,6 +57,18 @@ class GlobalExceptionHandler {
             path = request.requestURI
         )
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error)
+    }
+
+    @ExceptionHandler(ResponseStatusException::class)
+    fun handleResponseStatus(ex: ResponseStatusException, request: HttpServletRequest): ResponseEntity<ErrorResponse> {
+        val status = ex.statusCode
+        val error = ErrorResponse(
+            status = status.value(),
+            error = status.toString(),
+            message = ex.reason ?: "Request fehlgeschlagen",
+            path = request.requestURI
+        )
+        return ResponseEntity.status(status).body(error)
     }
 
     @ExceptionHandler(Exception::class)

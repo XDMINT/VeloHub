@@ -17,6 +17,7 @@ import privat.velohub.mapper.CyclingRouteMapper
 import privat.velohub.mapper.GeometryMapper
 import privat.velohub.repository.BaseCampRepository
 import privat.velohub.repository.CyclingRouteRepository
+import privat.velohub.security.CurrentUserProvider
 import privat.velohub.util.GeoUtils
 import java.time.LocalDate
 import java.util.*
@@ -26,12 +27,16 @@ import java.util.*
 class CyclingRouteService(
     private val cyclingRouteRepository: CyclingRouteRepository,
     private val baseCampRepository: BaseCampRepository,
-    private val gpxService: GpxService
+    private val gpxService: GpxService,
+    private val currentUserProvider: CurrentUserProvider
 ) {
 
     @Transactional(readOnly = true)
     fun getAllByBaseCampId(baseCampId: UUID): List<CyclingRouteResponse> =
-        cyclingRouteRepository.findByBaseCampIdOrderByOrderIndexAsc(baseCampId)
+        cyclingRouteRepository.findByBaseCampIdAndBaseCampTripOwnerIdOrderByOrderIndexAsc(
+            baseCampId,
+            currentUserProvider.getUserIdOrThrow()
+        )
             .map { CyclingRouteMapper.toResponse(it) }
 
     @Transactional(readOnly = true)
@@ -169,32 +174,38 @@ class CyclingRouteService(
     }
 
     fun reorder(request: RouteReorderRequest) {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
         val affectedBaseCampIds = mutableSetOf<UUID>()
         request.items.forEach { item ->
-            cyclingRouteRepository.findById(item.id).ifPresent { route ->
+            cyclingRouteRepository.findByIdAndBaseCampTripOwnerId(item.id, ownerId)?.let { route ->
                 route.orderIndex = item.orderIndex
                 route.baseCamp.id?.let { affectedBaseCampIds.add(it) }
             }
         }
         affectedBaseCampIds.forEach { baseCampId ->
-            baseCampRepository.findById(baseCampId).ifPresent { alignRouteDatesToPlanOrder(it) }
+            baseCampRepository.findByIdAndTripOwnerId(baseCampId, ownerId)?.let { alignRouteDatesToPlanOrder(it) }
         }
         // Flush erfolgt am Transaktionsende automatisch
     }
 
     fun delete(routeId: UUID) {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
         // Idempotent delete: stale clients may still reference already removed routes.
-        if (!cyclingRouteRepository.existsById(routeId)) return
+        if (!cyclingRouteRepository.existsByIdAndBaseCampTripOwnerId(routeId, ownerId)) return
         cyclingRouteRepository.deleteById(routeId)
     }
 
-    private fun findOrThrow(id: UUID): CyclingRoute =
-        cyclingRouteRepository.findById(id)
-            .orElseThrow { ResourceNotFoundException("CyclingRoute mit ID $id nicht gefunden") }
+    private fun findOrThrow(id: UUID): CyclingRoute {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        return cyclingRouteRepository.findByIdAndBaseCampTripOwnerId(id, ownerId)
+            ?: throw ResourceNotFoundException("CyclingRoute mit ID $id nicht gefunden")
+    }
 
-    private fun findBaseCampOrThrow(id: UUID) =
-        baseCampRepository.findById(id)
-            .orElseThrow { ResourceNotFoundException("BaseCamp mit ID $id nicht gefunden") }
+    private fun findBaseCampOrThrow(id: UUID): BaseCamp {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        return baseCampRepository.findByIdAndTripOwnerId(id, ownerId)
+            ?: throw ResourceNotFoundException("BaseCamp mit ID $id nicht gefunden")
+    }
 
     private fun validateScheduledDate(date: LocalDate, arrival: LocalDate, departure: LocalDate) {
         if (date.isBefore(arrival) || date.isAfter(departure.minusDays(1))) {

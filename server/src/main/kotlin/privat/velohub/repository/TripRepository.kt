@@ -6,5 +6,10 @@ import privat.velohub.entity.Trip
 import java.util.*
 
 @Repository
-interface TripRepository : JpaRepository<Trip, UUID>
+interface TripRepository : JpaRepository<Trip, UUID> {
+
+	fun findAllByOwnerIdOrderByCreatedAtDesc(ownerId: UUID): List<Trip>
+
+	fun findByIdAndOwnerId(id: UUID, ownerId: UUID): Trip?
+}
 

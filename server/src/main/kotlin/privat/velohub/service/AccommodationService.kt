@@ -11,18 +11,23 @@ import privat.velohub.mapper.AccommodationMapper
 import privat.velohub.mapper.GeometryMapper
 import privat.velohub.repository.AccommodationRepository
 import privat.velohub.repository.BaseCampRepository
+import privat.velohub.security.CurrentUserProvider
 import java.util.*
 
 @Service
 @Transactional
 class AccommodationService(
     private val accommodationRepository: AccommodationRepository,
-    private val baseCampRepository: BaseCampRepository
+    private val baseCampRepository: BaseCampRepository,
+    private val currentUserProvider: CurrentUserProvider
 ) {
 
     @Transactional(readOnly = true)
     fun getAllByBaseCampId(baseCampId: UUID): List<AccommodationResponse> =
-        accommodationRepository.findByBaseCampIdOrderByCheckInDateAsc(baseCampId)
+        accommodationRepository.findByBaseCampIdAndBaseCampTripOwnerIdOrderByCheckInDateAsc(
+            baseCampId,
+            currentUserProvider.getUserIdOrThrow()
+        )
             .map(AccommodationMapper::toResponse)
 
     @Transactional(readOnly = true)
@@ -32,8 +37,9 @@ class AccommodationService(
     }
 
     fun create(baseCampId: UUID, request: AccommodationCreateRequest): AccommodationResponse {
-        val baseCamp = baseCampRepository.findById(baseCampId)
-            .orElseThrow { ResourceNotFoundException("BaseCamp mit ID $baseCampId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val baseCamp = baseCampRepository.findByIdAndTripOwnerId(baseCampId, ownerId)
+            ?: throw ResourceNotFoundException("BaseCamp mit ID $baseCampId nicht gefunden")
 
         validateDates(
             checkIn = request.checkInDate,
@@ -66,15 +72,16 @@ class AccommodationService(
     }
 
     fun delete(accommodationId: UUID) {
-        if (!accommodationRepository.existsById(accommodationId)) {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        if (!accommodationRepository.existsByIdAndBaseCampTripOwnerId(accommodationId, ownerId)) {
             throw ResourceNotFoundException("Unterkunft mit ID $accommodationId nicht gefunden")
         }
         accommodationRepository.deleteById(accommodationId)
     }
 
     private fun findOrThrow(id: UUID) =
-        accommodationRepository.findById(id)
-            .orElseThrow { ResourceNotFoundException("Unterkunft mit ID $id nicht gefunden") }
+        accommodationRepository.findByIdAndBaseCampTripOwnerId(id, currentUserProvider.getUserIdOrThrow())
+            ?: throw ResourceNotFoundException("Unterkunft mit ID $id nicht gefunden")
 
     private fun validateDates(
         checkIn: java.time.LocalDate,

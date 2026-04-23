@@ -13,6 +13,7 @@ import privat.velohub.mapper.TransferMapper
 import privat.velohub.repository.BaseCampRepository
 import privat.velohub.repository.TransferRepository
 import privat.velohub.repository.TripRepository
+import privat.velohub.security.CurrentUserProvider
 import java.time.LocalDate
 import java.util.*
 
@@ -22,31 +23,34 @@ class TransferService(
     private val transferRepository: TransferRepository,
     private val tripRepository: TripRepository,
     private val baseCampRepository: BaseCampRepository,
-    private val routingService: RoutingService
+    private val routingService: RoutingService,
+    private val currentUserProvider: CurrentUserProvider
 ) {
     private val log = LoggerFactory.getLogger(TransferService::class.java)
 
     @Transactional(readOnly = true)
     fun getAllByTripId(tripId: UUID): List<TransferResponse> =
-        transferRepository.findByTripIdOrderByFromCampOrderIndexAsc(tripId)
+        transferRepository.findByTripIdAndTripOwnerIdOrderByFromCampOrderIndexAsc(tripId, currentUserProvider.getUserIdOrThrow())
             .map(TransferMapper::toResponse)
 
     @Transactional(readOnly = true)
     fun getById(transferId: UUID): TransferResponse {
-        val transfer = transferRepository.findById(transferId)
-            .orElseThrow { ResourceNotFoundException("Transfer mit ID $transferId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val transfer = transferRepository.findByIdAndTripOwnerId(transferId, ownerId)
+            ?: throw ResourceNotFoundException("Transfer mit ID $transferId nicht gefunden")
         return TransferMapper.toResponse(transfer)
     }
 
     fun create(tripId: UUID, request: TransferCreateRequest): TransferResponse {
-        val trip = tripRepository.findById(tripId)
-            .orElseThrow { ResourceNotFoundException("Trip mit ID $tripId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val trip = tripRepository.findByIdAndOwnerId(tripId, ownerId)
+            ?: throw ResourceNotFoundException("Trip mit ID $tripId nicht gefunden")
 
-        val fromCamp = baseCampRepository.findById(request.fromCampId)
-            .orElseThrow { ResourceNotFoundException("BaseCamp (from) mit ID ${request.fromCampId} nicht gefunden") }
+        val fromCamp = baseCampRepository.findByIdAndTripOwnerId(request.fromCampId, ownerId)
+            ?: throw ResourceNotFoundException("BaseCamp (from) mit ID ${request.fromCampId} nicht gefunden")
 
-        val toCamp = baseCampRepository.findById(request.toCampId)
-            .orElseThrow { ResourceNotFoundException("BaseCamp (to) mit ID ${request.toCampId} nicht gefunden") }
+        val toCamp = baseCampRepository.findByIdAndTripOwnerId(request.toCampId, ownerId)
+            ?: throw ResourceNotFoundException("BaseCamp (to) mit ID ${request.toCampId} nicht gefunden")
 
         // Validierung: Beide Camps müssen zum selben Trip gehören
         if (fromCamp.trip.id != tripId || toCamp.trip.id != tripId) {
@@ -78,8 +82,9 @@ class TransferService(
     }
 
     fun update(transferId: UUID, request: TransferUpdateRequest): TransferResponse {
-        val transfer = transferRepository.findById(transferId)
-            .orElseThrow { ResourceNotFoundException("Transfer mit ID $transferId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val transfer = transferRepository.findByIdAndTripOwnerId(transferId, ownerId)
+            ?: throw ResourceNotFoundException("Transfer mit ID $transferId nicht gefunden")
 
         // Validierung: scheduledDate muss im Aufenthaltszeitraum des Abfahrt-Camps liegen
         request.scheduledDate?.let {
@@ -99,8 +104,9 @@ class TransferService(
      * Berechnet die Route eines bestehenden Transfers neu via Routing-API.
      */
     fun recalculateRoute(transferId: UUID): TransferResponse {
-        val transfer = transferRepository.findById(transferId)
-            .orElseThrow { ResourceNotFoundException("Transfer mit ID $transferId nicht gefunden") }
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        val transfer = transferRepository.findByIdAndTripOwnerId(transferId, ownerId)
+            ?: throw ResourceNotFoundException("Transfer mit ID $transferId nicht gefunden")
 
         log.info("Neuberechnung der Route für Transfer '{}'", transferId)
         val routeResult = routingService.calculateRoute(transfer.fromCamp.location, transfer.toCamp.location)
@@ -114,7 +120,8 @@ class TransferService(
     }
 
     fun delete(transferId: UUID) {
-        if (!transferRepository.existsById(transferId)) {
+        val ownerId = currentUserProvider.getUserIdOrThrow()
+        if (!transferRepository.existsByIdAndTripOwnerId(transferId, ownerId)) {
             throw ResourceNotFoundException("Transfer mit ID $transferId nicht gefunden")
         }
         transferRepository.deleteById(transferId)
@@ -122,7 +129,7 @@ class TransferService(
 
     /**
      * Validiert, dass das Transfer-Datum innerhalb des Aufenthaltszeitraums
-     * des Abfahrt-Camps liegt (arrivalDate bis departureDate - 1).
+     * des Abfahrt-Camps liegt (arrivalDate bis departureDate inkl.).
      */
     private fun validateTransferDate(date: LocalDate, campArrival: LocalDate, campDeparture: LocalDate) {
         if (date.isBefore(campArrival) || date.isAfter(campDeparture)) {

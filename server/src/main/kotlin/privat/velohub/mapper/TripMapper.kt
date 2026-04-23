@@ -3,11 +3,13 @@ package privat.velohub.mapper
 import privat.velohub.dto.trip.TripCreateRequest
 import privat.velohub.dto.trip.TripResponse
 import privat.velohub.entity.Trip
+import java.time.Instant
 
 object TripMapper {
 
-    fun toEntity(request: TripCreateRequest): Trip = Trip(
+    fun toEntity(request: TripCreateRequest, ownerId: java.util.UUID): Trip = Trip(
         name = request.name,
+        ownerId = ownerId,
         description = request.description
     )
 
@@ -15,7 +17,7 @@ object TripMapper {
         id = entity.id!!,
         name = entity.name,
         description = entity.description,
-        createdAt = entity.createdAt
+        createdAt = entity.createdAt ?: Instant.now()
     )
 }
 

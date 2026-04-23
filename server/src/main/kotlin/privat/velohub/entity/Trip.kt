@@ -15,13 +15,16 @@ class Trip(
     @Column(nullable = false)
     var name: String,
 
+    @Column(nullable = false)
+    var ownerId: UUID,
+
     @Column(columnDefinition = "TEXT")
     var description: String? = null,
 
-    // Hibernate 7: @CreationTimestamp setzt den Wert erst beim SQL-Flush (nach save()),
-    // was zu NPE in TripMapper.toResponse führt. Stattdessen wird Instant.now() direkt gesetzt.
+    // Legacy-safe: in manchen Alt-Datensätzen kann createdAt fehlen.
+    // Der Wert wird vor Persist gesetzt und beim Mapping defensiv behandelt.
     @Column(nullable = false, updatable = false)
-    val createdAt: Instant = Instant.now(),
+    var createdAt: Instant? = null,
 
     @OneToMany(mappedBy = "trip", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("orderIndex ASC")
@@ -29,5 +32,13 @@ class Trip(
 
     @OneToMany(mappedBy = "trip", cascade = [CascadeType.ALL], orphanRemoval = true, fetch = FetchType.LAZY)
     val transfers: MutableList<Transfer> = mutableListOf()
-)
+) {
+
+    @PrePersist
+    fun prePersist() {
+        if (createdAt == null) {
+            createdAt = Instant.now()
+        }
+    }
+}
 
