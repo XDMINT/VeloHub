@@ -2,6 +2,8 @@ name: Deploy Backend
 
 on:
   push:
+    branches:
+      - main
     paths:
       - 'server/**' # Pfad zu deinem Kotlin-Ordner prüfen! Heißt er 'server'?
 
