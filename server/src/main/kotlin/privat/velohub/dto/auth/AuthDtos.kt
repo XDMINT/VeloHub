@@ -7,8 +7,14 @@ import java.util.UUID
 
 data class AuthSessionResponse(
     val token: String,
+    val refreshToken: String,
     val userId: UUID,
     val isRegistered: Boolean
+)
+
+data class RefreshTokenRequest(
+    @field:NotBlank(message = "Refresh-Token darf nicht leer sein")
+    val refreshToken: String
 )
 
 data class RegisterRequest(

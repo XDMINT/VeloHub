@@ -1,7 +1,9 @@
 export interface AuthSessionResponse {
   token: string
+  refreshToken: string
   userId: string
-  isRegistered: boolean
+  isRegistered?: boolean
+  registered?: boolean
 }
 
 export interface RegisterRequest {
@@ -12,6 +14,10 @@ export interface RegisterRequest {
 export interface LoginRequest {
   email: string
   password: string
+}
+
+export interface RefreshTokenRequest {
+  refreshToken: string
 }
 
 

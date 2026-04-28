@@ -1,5 +1,10 @@
 import api from './axios'
-import type { AuthSessionResponse, LoginRequest, RegisterRequest } from '@/types/auth'
+import type {
+  AuthSessionResponse,
+  LoginRequest,
+  RefreshTokenRequest,
+  RegisterRequest,
+} from '@/types/auth'
 
 export const authApi = {
   createGuestSession: () =>
@@ -10,6 +15,12 @@ export const authApi = {
 
   register: (data: RegisterRequest) =>
     api.post<AuthSessionResponse>('/auth/register', data).then((r) => r.data),
+
+  refresh: (data: RefreshTokenRequest) =>
+    api.post<AuthSessionResponse>('/auth/refresh', data).then((r) => r.data),
+
+  logout: (data: RefreshTokenRequest) =>
+    api.post('/auth/logout', data),
 }
 
 

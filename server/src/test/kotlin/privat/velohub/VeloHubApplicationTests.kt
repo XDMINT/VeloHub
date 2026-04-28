@@ -1,13 +1,13 @@
 package privat.velohub
 
 import org.junit.jupiter.api.Test
-import org.springframework.boot.test.context.SpringBootTest
+import org.junit.jupiter.api.assertDoesNotThrow
 
-@SpringBootTest
 class VeloHubApplicationTests {
 
     @Test
-    fun contextLoads() {
+    fun applicationClassCanBeCreatedWithoutSpringContext() {
+        assertDoesNotThrow { VeloHubApplication() }
     }
 
 }

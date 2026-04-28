@@ -23,6 +23,8 @@ class JwtAuthInterceptor(
         if (!path.startsWith("/api/")) return true
         if (path == "/api/auth/guest-session") return true
         if (path == "/api/auth/login") return true
+        if (path == "/api/auth/refresh") return true
+        if (path == "/api/auth/logout") return true
         if (request.method.equals(HttpMethod.OPTIONS.name(), ignoreCase = true)) return true
 
         val authHeader = request.getHeader("Authorization")

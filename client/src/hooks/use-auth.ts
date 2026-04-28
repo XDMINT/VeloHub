@@ -10,10 +10,14 @@ export function ensureAuthSession(): Promise<void> {
 
   ensureSessionInFlight = (async () => {
     const state = useAuthStore.getState()
-    if (state.token) {
+    if (state.token && state.refreshToken) {
       state.syncFromToken()
       state.markBootstrapped()
       return
+    }
+
+    if (state.token && !state.refreshToken) {
+      state.clearSession()
     }
 
     const session = await authApi.createGuestSession()
@@ -39,6 +43,28 @@ export function useLoginAccount() {
     mutationFn: (payload: LoginRequest) => authApi.login(payload),
     onSuccess: (session) => {
       useAuthStore.getState().applySession(session)
+    },
+  })
+}
+
+export function useLogoutAccount() {
+  return useMutation({
+    mutationFn: async () => {
+      const state = useAuthStore.getState()
+      const currentRefreshToken = state.refreshToken
+
+      if (currentRefreshToken) {
+        try {
+          await authApi.logout({ refreshToken: currentRefreshToken })
+        } catch {
+          // Client side logout must still continue even if backend token revoke fails.
+        }
+      }
+
+      state.clearSession()
+      const guestSession = await authApi.createGuestSession()
+      useAuthStore.getState().applySession(guestSession)
+      return guestSession
     },
   })
 }

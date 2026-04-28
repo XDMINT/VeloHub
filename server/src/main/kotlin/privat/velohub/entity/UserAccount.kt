@@ -38,5 +38,16 @@ class UserAccount(
     }
 
     fun isGuest(): Boolean = registeredAt == null
+
+    fun register(normalizedEmail: String, passwordHash: String, now: Instant = Instant.now()) {
+        email = normalizedEmail
+        this.passwordHash = passwordHash
+        registeredAt = registeredAt ?: now
+        lastActiveAt = now
+    }
+
+    fun markActive(now: Instant = Instant.now()) {
+        lastActiveAt = now
+    }
 }
 

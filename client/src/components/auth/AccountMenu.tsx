@@ -20,7 +20,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuthStore } from '@/stores/auth-store'
-import { ensureAuthSession, useLoginAccount, useRegisterAccount } from '@/hooks/use-auth'
+import { useLoginAccount, useLogoutAccount, useRegisterAccount } from '@/hooks/use-auth'
 import { useAppStore } from '@/stores/app-store'
 import { useFeedbackStore } from '@/stores/feedback-store'
 
@@ -30,8 +30,6 @@ export function AccountMenu() {
   const queryClient = useQueryClient()
   const isRegistered = useAuthStore((s) => s.isRegistered)
   const userId = useAuthStore((s) => s.userId)
-  const clearSession = useAuthStore((s) => s.clearSession)
-  const setBootstrapped = useAuthStore((s) => s.setBootstrapped)
   const setActiveTrip = useAppStore((s) => s.setActiveTrip)
   const showToast = useFeedbackStore((s) => s.showToast)
 
@@ -43,6 +41,7 @@ export function AccountMenu() {
 
   const registerMutation = useRegisterAccount()
   const loginMutation = useLoginAccount()
+  const logoutMutation = useLogoutAccount()
 
   const resetPlannerForSessionSwitch = () => {
     // Accountwechsel soll keine alten Trip-Daten im UI stehen lassen.
@@ -92,18 +91,16 @@ export function AccountMenu() {
   }
 
   const handleLogout = async () => {
-    clearSession()
-    resetPlannerForSessionSwitch()
-    setBootstrapped(false)
     try {
-      await ensureAuthSession()
+      await logoutMutation.mutateAsync()
+      resetPlannerForSessionSwitch()
       showToast('Erfolgreich ausgeloggt. Neue Gast-Session gestartet.', 'success')
-    } catch {
-      showToast('Ausgeloggt. Session-Initialisierung fehlgeschlagen, bitte neu laden.', 'error')
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error')
     }
   }
 
-  const pending = registerMutation.isPending || loginMutation.isPending
+  const pending = registerMutation.isPending || loginMutation.isPending || logoutMutation.isPending
   const submitDisabled =
     !email.trim() || !password.trim() || (mode === 'register' && password.trim().length < 8) || pending
 
