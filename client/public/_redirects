@@ -1,0 +1,11 @@
+# Legacy shortcuts
+/impressum /legal/impressum 301
+/ueber-uns /legal/ueber-uns 301
+
+# Ensure legal SPA routes work when opened directly on Netlify
+/legal/impressum /index.html 200
+/legal/ueber-uns /index.html 200
+
+# SPA fallback
+/* /index.html 200
+
